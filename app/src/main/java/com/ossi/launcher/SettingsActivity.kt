@@ -34,6 +34,7 @@ class SettingsActivity : Activity() {
     private lateinit var scroll: ScrollView
     private val rows = ArrayList<Row>()
     private var current = -1
+    private var cameFromPanel = false
 
     private fun dp(v: Float) = Ui.dp(this, v)
 
@@ -116,7 +117,16 @@ class SettingsActivity : Activity() {
         val iv = ImageView(this).apply { setImageResource(t.icon); imageTintList = ColorStateList.valueOf(Ui.accent) }
         v.addView(iv, LinearLayout.LayoutParams(dp(22f), dp(22f)).apply { marginEnd = dp(14f) })
         v.addView(Ui.text(this, T.s(t.titleKey), 17f, bold = true))
-        v.setOnFocusChangeListener { _, has -> if (has) show(i); styleTabs() }
+        v.setOnFocusChangeListener { _, has ->
+            if (has && cameFromPanel && i != current) {
+                // Coming back from the options with ◀/▶: land on the tab we were in, don't switch.
+                cameFromPanel = false
+                tabViews[current].requestFocus()
+                return@setOnFocusChangeListener
+            }
+            if (has) { cameFromPanel = false; show(i) }
+            styleTabs()
+        }
         v.setOnClickListener { rows.firstOrNull()?.view?.requestFocus() }
         return v
     }
@@ -234,7 +244,7 @@ class SettingsActivity : Activity() {
         row.background = bg(false)
         row.setOnFocusChangeListener { v, has ->
             v.background = bg(has)
-            if (has) styleTabs()
+            if (has) { cameFromPanel = true; styleTabs() }
         }
         row.addView(Ui.text(this, T.s(titleKey), 17f), LinearLayout.LayoutParams(0, -2, 1f))
         val value = Ui.text(this, "", 17f, bold = true)
