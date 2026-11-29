@@ -29,23 +29,39 @@ object PhotoHost {
 
     private val stopper = Runnable { stopNow() }
 
-    // Internet photos (PhotoCloud): poll every 10 s while a launcher screen is visible.
+    // Keeps phones able to find the TV on the Wi-Fi: the TV regularly "knocks" on the phones
+    // that visited (and, every 20 s, on the whole home network). Each knock makes the phone
+    // re-learn where the TV is, which fixes "address unreachable" on the second visit.
     private var appCtx: Context? = null
-    @Volatile private var polling = false
-    private val cloudPoll = object : Runnable {
+    private val visitors = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val knockPool = java.util.concurrent.Executors.newFixedThreadPool(24)
+    private var lastSweep = 0L
+    private val knocker = object : Runnable {
         override fun run() {
-            val ctx = appCtx ?: return
-            if (!polling) {
-                polling = true
-                Thread {
-                    val n = try { PhotoCloud.pollOnce(ctx) } catch (_: Throwable) { 0 }
-                    polling = false
-                    if (n > 0) main.post { listeners.toList().forEach { it.onPhotosChanged() } }
-                }.apply { isDaemon = true; start() }
-            }
-            if (users > 0) main.postDelayed(this, 10_000L)
+            if (server == null) return
+            for (ip in visitors) knock(ip)
+            val now = System.currentTimeMillis()
+            if (now - lastSweep > 20_000L) { lastSweep = now; sweep() }
+            main.postDelayed(this, 3_000L)
         }
     }
+
+    private fun knock(ip: String) = knockPool.execute {
+        try { java.net.InetAddress.getByName(ip).isReachable(300) } catch (_: Throwable) { }
+    }
+
+    private fun sweep() {
+        val me = localIp() ?: return
+        val base = me.substringBeforeLast('.')
+        for (i in 1..254) { val ip = "$base.$i"; if (ip != me) knock(ip) }
+    }
+
+    fun localIp(): String? = try {
+        val ifs = java.net.NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback && !it.isVirtual }
+        fun addr(i: java.net.NetworkInterface) = i.inetAddresses.toList().filterIsInstance<java.net.Inet4Address>().firstOrNull { it.isSiteLocalAddress }
+        (ifs.filter { it.name.startsWith("wlan") } + ifs.filter { it.name.startsWith("eth") } + ifs)
+            .firstNotNullOfOrNull { addr(it) }?.hostAddress
+    } catch (_: Throwable) { null }
 
     fun acquire(ctx: Context, l: Listener? = null) {
         main.removeCallbacks(stopper)
@@ -53,8 +69,8 @@ object PhotoHost {
         if (l != null) { listeners += l; if (port != null || error != null) l.onStatus(port, error) }
         if (server == null) start(ctx.applicationContext)
         appCtx = ctx.applicationContext
-        main.removeCallbacks(cloudPoll)
-        main.post(cloudPoll)
+        main.removeCallbacks(knocker)
+        main.post(knocker)
     }
 
     fun release(l: Listener? = null) {
@@ -73,7 +89,7 @@ object PhotoHost {
         port = null; error = null
         val s = PhotoServer(app,
             onChange = { main.post { listeners.toList().forEach { it.onPhotosChanged() } } },
-            onVisit = { from -> main.post { listeners.toList().forEach { it.onVisit(from) } } })
+            onVisit = { from -> visitors += from; main.post { listeners.toList().forEach { it.onVisit(from) } } })
         server = s
         s.start { p, err ->
             main.post {
@@ -85,6 +101,7 @@ object PhotoHost {
     }
 
     private fun stopNow() {
+        main.removeCallbacks(knocker)
         server?.stop(); server = null
         port = null; error = null
         try { wifiLock?.release() } catch (_: Throwable) { }

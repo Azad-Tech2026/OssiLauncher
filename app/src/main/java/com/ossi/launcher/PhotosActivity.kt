@@ -50,21 +50,18 @@ class PhotosActivity : Activity() {
                 elevation = dp(8f).toFloat()
             }
             val iv = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-            card.addView(iv, FrameLayout.LayoutParams(dp(180f), dp(180f)))
+            card.addView(iv, FrameLayout.LayoutParams(dp(230f), dp(230f)))
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
             col.addView(card)
             col.addView(Ui.text(this, label, 15f, bold = true, color = Ui.accent).apply {
                 gravity = Gravity.CENTER; setPadding(0, dp(10f), 0, 0)
-            }, LinearLayout.LayoutParams(dp(200f), -2))
+            }, LinearLayout.LayoutParams(dp(250f), -2))
             return col to iv
         }
-        val (homeCol, homeQr) = qrColumn(T.s("qr_home"))
-        val (cloudCol, cloudQr) = qrColumn(T.s("qr_cloud"))
+        val (homeCol, homeQr) = qrColumn(T.s("scan"))
         qr = homeQr
-        cloudQr.setImageBitmap(qrBitmap(PhotoCloud.link(this), dp(180f)))
         val qrs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         qrs.addView(homeCol)
-        qrs.addView(cloudCol, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(24f) })
         page.addView(qrs)
 
         // Texts
@@ -100,7 +97,7 @@ class PhotosActivity : Activity() {
             url.text = address
             if (port != null) {
                 status.text = T.s("srv_ok"); status.setTextColor(0xFF3DDC84.toInt())
-                qr.setImageBitmap(qrBitmap(address, dp(180f)))
+                qr.setImageBitmap(qrBitmap(address, dp(230f)))
             } else {
                 status.text = T.f("srv_err", error ?: "?"); status.setTextColor(0xFFFF5370.toInt())
             }
