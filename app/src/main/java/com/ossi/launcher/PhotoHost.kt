@@ -29,11 +29,32 @@ object PhotoHost {
 
     private val stopper = Runnable { stopNow() }
 
+    // Internet photos (PhotoCloud): poll every 10 s while a launcher screen is visible.
+    private var appCtx: Context? = null
+    @Volatile private var polling = false
+    private val cloudPoll = object : Runnable {
+        override fun run() {
+            val ctx = appCtx ?: return
+            if (!polling) {
+                polling = true
+                Thread {
+                    val n = try { PhotoCloud.pollOnce(ctx) } catch (_: Throwable) { 0 }
+                    polling = false
+                    if (n > 0) main.post { listeners.toList().forEach { it.onPhotosChanged() } }
+                }.apply { isDaemon = true; start() }
+            }
+            if (users > 0) main.postDelayed(this, 10_000L)
+        }
+    }
+
     fun acquire(ctx: Context, l: Listener? = null) {
         main.removeCallbacks(stopper)
         users++
         if (l != null) { listeners += l; if (port != null || error != null) l.onStatus(port, error) }
         if (server == null) start(ctx.applicationContext)
+        appCtx = ctx.applicationContext
+        main.removeCallbacks(cloudPoll)
+        main.post(cloudPoll)
     }
 
     fun release(l: Listener? = null) {

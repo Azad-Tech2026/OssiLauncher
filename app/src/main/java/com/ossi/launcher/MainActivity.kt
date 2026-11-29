@@ -161,10 +161,12 @@ class MainActivity : Activity() {
             clipChildren = false; clipToPadding = false
             setPadding(dp(34f), dp(22f), dp(34f), dp(8f))
         }
-        val logo = Ui.text(this, "Ossi", 24f, bold = true, color = Ui.accent).apply {
-            textDirection = View.TEXT_DIRECTION_LTR
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            elevation = dp(4f).toFloat()
         }
-        bar.addView(logo, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(30f) })
+        bar.addView(logo, LinearLayout.LayoutParams(dp(58f), dp(58f)).apply { marginEnd = dp(22f) })
         // Order: Settings, update status, Photos, My apps, Wi-Fi
         bar.addView(Ui.navChip(this, T.s("settings"), getDrawable(R.drawable.ic_settings)) {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -193,12 +195,13 @@ class MainActivity : Activity() {
 
         if (!Prefs.bigClock) {
             val clockCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-            clock = Ui.text(this, "", 30f * Prefs.clockScale, color = Ui.accent).apply { typeface = Fonts.light() }
+            clock = Ui.text(this, "", 30f * Prefs.clockScale).also { Ui.styleClock(this, it) }
             clockCol.addView(clock)
             if (Prefs.showDate) {
                 date = Ui.text(this, "", 12.5f, color = 0xF0FFFFFF.toInt())
                 clockCol.addView(date)
             }
+            Ui.clockCard(this, clockCol)
             bar.addView(clockCol)
         }
         return bar
@@ -207,8 +210,11 @@ class MainActivity : Activity() {
     private fun buildHero(): LinearLayout {
         val hero = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         if (Prefs.bigClock) {
-            bigClock = Ui.text(this, "", 92f * Prefs.clockScale, color = Ui.accent).apply { typeface = Fonts.light(); includeFontPadding = false }
-            hero.addView(bigClock)
+            bigClock = Ui.text(this, "", 92f * Prefs.clockScale).apply { includeFontPadding = false }.also { Ui.styleClock(this, it) }
+            val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            box.addView(bigClock)
+            Ui.clockCard(this, box)
+            hero.addView(box, LinearLayout.LayoutParams(-2, -2))
             if (Prefs.showDate) {
                 bigDate = Ui.text(this, "", 22f, color = 0xF0FFFFFF.toInt())
                 hero.addView(bigDate, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(10f) })

@@ -39,29 +39,39 @@ class PhotosActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setBackgroundColor(0xFF0B1020.toInt())
-            setPadding(dp(50f), dp(30f), dp(50f), dp(30f))
+            setPadding(dp(36f), dp(24f), dp(36f), dp(24f))
         }
 
-        // QR card
-        val card = FrameLayout(this).apply {
-            background = GradientDrawable().apply { cornerRadius = dp(22f).toFloat(); setColor(Color.WHITE) }
-            setPadding(dp(14f), dp(14f), dp(14f), dp(14f))
-            elevation = dp(8f).toFloat()
+        // Two QR codes: at home (same Wi-Fi, full management) and from anywhere (internet)
+        fun qrColumn(label: String): Pair<LinearLayout, ImageView> {
+            val card = FrameLayout(this).apply {
+                background = GradientDrawable().apply { cornerRadius = dp(20f).toFloat(); setColor(Color.WHITE) }
+                setPadding(dp(10f), dp(10f), dp(10f), dp(10f))
+                elevation = dp(8f).toFloat()
+            }
+            val iv = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+            card.addView(iv, FrameLayout.LayoutParams(dp(180f), dp(180f)))
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            col.addView(card)
+            col.addView(Ui.text(this, label, 15f, bold = true, color = Ui.accent).apply {
+                gravity = Gravity.CENTER; setPadding(0, dp(10f), 0, 0)
+            }, LinearLayout.LayoutParams(dp(200f), -2))
+            return col to iv
         }
-        qr = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-        card.addView(qr, FrameLayout.LayoutParams(dp(250f), dp(250f)))
-        val qrCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        qrCol.addView(card)
-        qrCol.addView(Ui.text(this, T.s("scan"), 16f, bold = true, color = Ui.accent).apply {
-            gravity = Gravity.CENTER; setPadding(0, dp(14f), 0, 0)
-        })
-        page.addView(qrCol)
+        val (homeCol, homeQr) = qrColumn(T.s("qr_home"))
+        val (cloudCol, cloudQr) = qrColumn(T.s("qr_cloud"))
+        qr = homeQr
+        cloudQr.setImageBitmap(qrBitmap(PhotoCloud.link(this), dp(180f)))
+        val qrs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        qrs.addView(homeCol)
+        qrs.addView(cloudCol, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(24f) })
+        page.addView(qrs)
 
         // Texts
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(Ui.text(this, T.s("photos_title"), 32f, bold = true))
+        col.addView(Ui.text(this, T.s("photos_title"), 28f, bold = true))
         col.addView(Ui.text(this, T.s("photos_open"), 17f, color = 0xCCFFFFFF.toInt()).apply { setPadding(0, dp(18f), 0, dp(6f)) })
-        url = Ui.text(this, "…", 30f, bold = true, color = Ui.accent).apply {
+        url = Ui.text(this, "…", 24f, bold = true, color = Ui.accent).apply {
             layoutDirection = View.LAYOUT_DIRECTION_LTR; textDirection = View.TEXT_DIRECTION_LTR
         }
         col.addView(url)
@@ -73,7 +83,7 @@ class PhotosActivity : Activity() {
         col.addView(count)
         col.addView(Ui.text(this, T.s("photos_hint"), 14f, color = 0x99FFFFFF.toInt()).apply { setPadding(0, dp(10f), 0, 0) })
         col.addView(Ui.text(this, T.s("srv_tip"), 13f, color = 0x77FFFFFF).apply { setPadding(0, dp(12f), 0, 0) })
-        page.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(40f) })
+        page.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(30f) })
 
         Ui.direction(page)
         setContentView(page)
@@ -90,7 +100,7 @@ class PhotosActivity : Activity() {
             url.text = address
             if (port != null) {
                 status.text = T.s("srv_ok"); status.setTextColor(0xFF3DDC84.toInt())
-                qr.setImageBitmap(qrBitmap(address, dp(250f)))
+                qr.setImageBitmap(qrBitmap(address, dp(180f)))
             } else {
                 status.text = T.f("srv_err", error ?: "?"); status.setTextColor(0xFFFF5370.toInt())
             }

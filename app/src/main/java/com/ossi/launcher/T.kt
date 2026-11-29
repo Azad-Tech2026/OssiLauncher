@@ -14,6 +14,7 @@ object T {
     }
 
     private val ar = mapOf(
+        "qr_home" to "🏠 بالبيت (نفس الواي فاي)", "qr_cloud" to "🌍 من أي مكان (عن طريق النت)", "p_sel" to "الصور المختارة", "p_go" to "⬆ ارفع %1 صورة عالتلفزيون", "p_on" to "الصور الموجودة عالتلفزيون", "p_part" to "انرفع %1 من %2 – الصور اللي عليها ✗ ضلّت هون، جرّب كمان مرة", "p_conn" to "ما قدرت اتصل بالتلفزيون، حدّث الصفحة", "o_cstyle" to "شكل الساعة", "o_ccolor" to "لون الساعة", "v_cs_light" to "رفيع", "v_cs_bold" to "عريض", "v_cs_neon" to "نيون متوهّج", "v_cs_grad" to "تدرّج ملوّن", "v_cs_digital" to "رقمي", "v_cs_glass" to "كرت زجاجي", "v_accentc" to "لون الثيم", "v_silver" to "فضّي",
         "adb_title" to "تفعيل زر Home تلقائياً", "adb_row" to "تفعيل زر Home والتشغيل التلقائي",
         "adb_intro" to "اللانشر رح يبعت الأوامر لحالو للفاير ستيك، بدون أي تطبيق تاني.\nإذا طلع عالشاشة سؤال \"السماح بتصحيح الأخطاء؟\" اختار \"دائماً\" واكبس OK.",
         "adb_need" to "لازم تفعّل ADB-Debugging أول: الإعدادات ← Mein Fire TV ← Entwickleroptionen ← ADB-Debugging",
@@ -82,10 +83,11 @@ object T {
         // phone page
         "p_title" to "صور الشاشة الرئيسية", "p_sub" to "الصور بتتصغّر على الموبايل قبل الرفع، لهيك الرفع سريع.",
         "p_pick" to "➕ اختار صور", "p_every" to "تبديل الصورة كل", "p_up" to "عم ارفع %1 من %2 …", "p_err" to "صار خطأ بالصورة %1",
-        "p_done" to "✔ خلصت (%1)", "p_none" to "ما في صور لسا.", "p_del" to "حذف الصورة؟",
+        "p_done" to "✔ انرفعت %1 صورة، وصارت عالتلفزيون", "p_none" to "ما في صور لسا.", "p_del" to "حذف الصورة؟",
     )
 
     private val de = mapOf(
+        "qr_home" to "🏠 Zuhause (gleiches WLAN)", "qr_cloud" to "🌍 Von überall (Internet)", "p_sel" to "Ausgewählte Fotos", "p_go" to "⬆ %1 Foto(s) zum Fernseher hochladen", "p_on" to "Fotos auf dem Fernseher", "p_part" to "%1 von %2 hochgeladen – Fotos mit ✗ bleiben hier, bitte erneut versuchen", "p_conn" to "Keine Verbindung zum Fernseher – Seite neu laden", "o_cstyle" to "Uhr-Stil", "o_ccolor" to "Uhrfarbe", "v_cs_light" to "Dünn", "v_cs_bold" to "Fett", "v_cs_neon" to "Neon-Glühen", "v_cs_grad" to "Farbverlauf", "v_cs_digital" to "Digital", "v_cs_glass" to "Glaskarte", "v_accentc" to "Designfarbe", "v_silver" to "Silber",
         "adb_title" to "Home-Taste automatisch aktivieren", "adb_row" to "Home-Taste & Autostart aktivieren",
         "adb_intro" to "Der Launcher sendet die Befehle selbst an den Fire TV – ohne andere App.\nWenn auf dem Bildschirm \"USB-Debugging zulassen?\" erscheint: \"Immer\" wählen und OK drücken.",
         "adb_need" to "Zuerst ADB-Debugging einschalten: Einstellungen ← Mein Fire TV ← Entwickleroptionen ← ADB-Debugging",
@@ -152,10 +154,11 @@ object T {
         "font_missing" to "Diese Schrift ist in dieser Version nicht enthalten",
         "p_title" to "Fotos für den Startbildschirm", "p_sub" to "Fotos werden am Handy verkleinert, daher geht das Hochladen schnell.",
         "p_pick" to "➕ Fotos auswählen", "p_every" to "Foto wechseln alle", "p_up" to "Lade %1 von %2 hoch …", "p_err" to "Fehler bei Foto %1",
-        "p_done" to "✔ Fertig (%1)", "p_none" to "Noch keine Fotos.", "p_del" to "Foto löschen?",
+        "p_done" to "✔ %1 Foto(s) hochgeladen und auf dem Fernseher", "p_none" to "Noch keine Fotos.", "p_del" to "Foto löschen?",
     )
 
     private val en = mapOf(
+        "qr_home" to "🏠 At home (same Wi-Fi)", "qr_cloud" to "🌍 From anywhere (internet)", "p_sel" to "Selected photos", "p_go" to "⬆ Upload %1 photo(s) to the TV", "p_on" to "Photos on the TV", "p_part" to "Uploaded %1 of %2 – photos marked ✗ stay here, try again", "p_conn" to "Can't reach the TV – reload the page", "o_cstyle" to "Clock style", "o_ccolor" to "Clock colour", "v_cs_light" to "Light", "v_cs_bold" to "Bold", "v_cs_neon" to "Neon glow", "v_cs_grad" to "Gradient", "v_cs_digital" to "Digital", "v_cs_glass" to "Glass card", "v_accentc" to "Theme colour", "v_silver" to "Silver",
         "adb_title" to "Enable Home button automatically", "adb_row" to "Enable Home button & autostart",
         "adb_intro" to "The launcher sends the commands to the Fire TV by itself – no other app needed.\nIf the screen asks \"Allow USB debugging?\", choose \"Always\" and press OK.",
         "adb_need" to "Turn on ADB debugging first: Settings ← My Fire TV ← Developer options ← ADB debugging",
@@ -222,14 +225,14 @@ object T {
         "font_missing" to "This font isn't included in this version",
         "p_title" to "Home screen photos", "p_sub" to "Photos are shrunk on your phone first, so uploading is fast.",
         "p_pick" to "➕ Choose photos", "p_every" to "Change photo every", "p_up" to "Uploading %1 of %2 …", "p_err" to "Error with photo %1",
-        "p_done" to "✔ Done (%1)", "p_none" to "No photos yet.", "p_del" to "Delete photo?",
+        "p_done" to "✔ %1 photo(s) uploaded to the TV", "p_none" to "No photos yet.", "p_del" to "Delete photo?",
     )
 
     private val all = mapOf("ar" to ar, "de" to de, "en" to en)
 
     /** Strings for the phone upload page as a small JSON object. */
     fun pageJson(): String {
-        val keys = listOf("p_title", "p_sub", "p_pick", "p_every", "p_up", "p_err", "p_done", "p_none", "p_del")
+        val keys = listOf("p_title", "p_sub", "p_pick", "p_every", "p_up", "p_err", "p_done", "p_none", "p_del", "p_sel", "p_go", "p_on", "p_part", "p_conn")
         val o = org.json.JSONObject()
         for (k in keys) o.put(k, s(k))
         o.put("sec", s("v_sec")); o.put("min", s("v_min"))

@@ -229,6 +229,41 @@ object Ui {
         return item
     }
 
+    /** Applies the clock look chosen in Settings → Clock. */
+    fun styleClock(ctx: Context, tv: TextView) {
+        val color = Prefs.clockColor
+        tv.paint.shader = null
+        tv.setShadowLayer(0f, 0f, 0f, 0)
+        tv.setTextColor(color)
+        when (Prefs.clockStyle) {
+            1 -> tv.typeface = Fonts.get(true)
+            2 -> { tv.typeface = Fonts.light(); tv.setShadowLayer(dp(ctx, 10f).toFloat(), 0f, 0f, color) }
+            3 -> {
+                tv.typeface = Fonts.get(true)
+                val apply = {
+                    val w = tv.width.coerceAtLeast(1).toFloat()
+                    tv.paint.shader = android.graphics.LinearGradient(0f, 0f, w, 0f,
+                        intArrayOf(0xFF00E5FF.toInt(), 0xFF7C4DFF.toInt(), 0xFFFF2BD6.toInt()), null,
+                        android.graphics.Shader.TileMode.CLAMP)
+                    tv.invalidate()
+                }
+                tv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> apply() }
+                tv.post { apply() }
+            }
+            4 -> tv.typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+            else -> tv.typeface = Fonts.light()
+        }
+    }
+
+    /** Glass card behind the clock (clock style 5). */
+    fun clockCard(ctx: Context, v: View) {
+        if (Prefs.clockStyle != 5) return
+        v.background = GradientDrawable().apply {
+            cornerRadius = dp(ctx, 18f).toFloat(); setColor(0x30FFFFFF); setStroke(dp(ctx, 1f), 0x44FFFFFF)
+        }
+        v.setPadding(dp(ctx, 18f), dp(ctx, 8f), dp(ctx, 18f), dp(ctx, 8f))
+    }
+
     fun hideSystemUi(v: View) {
         @Suppress("DEPRECATION")
         v.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION

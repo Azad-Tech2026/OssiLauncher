@@ -37,6 +37,11 @@ object Prefs {
     val clockScale get() = floatArrayOf(0.8f, 1f, 1.35f)[int("clockSize", 1).coerceIn(0, 2)]
     val showDate get() = int("showDate", 0) == 0
     val bigClock get() = int("clockPos", 0) == 1
+    /** 0 light, 1 bold, 2 neon glow, 3 gradient, 4 digital, 5 glass card */
+    val clockStyle get() = int("clockStyle", 0)
+    val clockColor: Int get() = when (int("clockColor", 0)) {
+        1 -> 0xFFFFFFFF.toInt(); 2 -> 0xFFFFC857.toInt(); 3 -> 0xFFD7DEE8.toInt(); else -> accent
+    }
 
     // ---- theme ----
     val ACCENTS = intArrayOf(

@@ -19,7 +19,9 @@ import java.util.concurrent.Executors
  */
 class PhotoServer(private val ctx: Context, private val onChange: () -> Unit, private val onVisit: (String) -> Unit = {}) {
     private var server: ServerSocket? = null
-    private val pool = Executors.newFixedThreadPool(3)
+    // Unbounded: browsers open extra "pre-connect" sockets that sit idle; a small fixed pool
+    // got blocked by them so the next visit from the same phone never got an answer.
+    private val pool = Executors.newCachedThreadPool()
     @Volatile private var running = false
 
     /**
@@ -75,7 +77,8 @@ class PhotoServer(private val ctx: Context, private val onChange: () -> Unit, pr
     private fun handle(sock: Socket) {
         sock.use { s ->
             try {
-                s.soTimeout = 30000
+                s.soTimeout = 8000   // idle pre-connects are dropped quickly
+                s.tcpNoDelay = true
                 onVisit(s.inetAddress?.hostAddress ?: "?")
                 val inp = BufferedInputStream(s.getInputStream())
                 val out = s.getOutputStream()
@@ -92,6 +95,7 @@ class PhotoServer(private val ctx: Context, private val onChange: () -> Unit, pr
                     if (i > 0 && h.substring(0, i).trim().equals("content-length", true))
                         len = h.substring(i + 1).trim().toIntOrNull() ?: 0
                 }
+                s.soTimeout = 60000
                 val path = target.substringBefore('?')
                 val query = parseQuery(target.substringAfter('?', ""))
 
@@ -178,49 +182,76 @@ class PhotoServer(private val ctx: Context, private val onChange: () -> Unit, pr
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ossi Launcher</title>
 <style>
-body{margin:0;font-family:system-ui,sans-serif;background:#0b1020;color:#fff}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#070b1a;color:#fff}
 header{padding:20px 16px;background:linear-gradient(135deg,#00e5ff33,#ff2bd633)}
-h1{margin:0;font-size:22px}p{margin:6px 0 0;opacity:.8}
-.box{padding:16px}
-label.btn{display:block;text-align:center;padding:18px;border-radius:14px;background:linear-gradient(135deg,#00b8d4,#d500c8);font-size:18px;font-weight:700}
+h1{margin:0;font-size:21px}h2{font-size:17px;margin:22px 2px 10px;display:flex;justify-content:space-between;align-items:center}
+p{margin:6px 0 0;opacity:.8;font-size:14px}
+.box{padding:14px}
+.btn{display:block;width:100%;text-align:center;padding:16px;border:0;border-radius:16px;color:#fff;font-size:18px;font-weight:700;font-family:inherit}
+.pick{background:#1c2340;border:2px dashed #00e5ff88}
+.go{background:linear-gradient(135deg,#00b8d4,#7c4dff,#d500c8);margin-top:12px}
+.go:disabled{opacity:.35}
 input[type=file]{display:none}
-#status{margin:12px 0;min-height:22px}
-.row{display:flex;gap:10px;align-items:center;margin:14px 0}
-select{flex:1;padding:12px;border-radius:10px;background:#1a1d26;color:#fff;border:1px solid #333;font-size:16px}
+#status{margin:12px 2px;min-height:20px;font-size:15px}
+.bar{height:8px;border-radius:4px;background:#ffffff1f;overflow:hidden}.bar i{display:block;height:100%;width:0;background:#00e5ff;transition:width .2s}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.item{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:16/9;background:#1a1d26}
-.item img{width:100%;height:100%;object-fit:cover}
-.item button{position:absolute;top:6px;inset-inline-end:6px;border:0;border-radius:50%;width:32px;height:32px;background:#000a;color:#fff;font-size:18px}
+.item{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:16/9;background:#1a1d26}
+.item img{width:100%;height:100%;object-fit:cover;display:block}
+.item button{position:absolute;top:6px;inset-inline-end:6px;border:0;border-radius:50%;width:30px;height:30px;background:#000b;color:#fff;font-size:16px}
+.item.ok::after{content:'✓';position:absolute;bottom:6px;inset-inline-start:8px;color:#3ddc84;font-weight:700;font-size:20px}
+.item.bad::after{content:'✗';position:absolute;bottom:6px;inset-inline-start:8px;color:#ff5370;font-weight:700;font-size:20px}
+.row{display:flex;gap:10px;align-items:center;margin:8px 2px}
+select{flex:1;padding:12px;border-radius:12px;background:#1a1d26;color:#fff;border:1px solid #333;font-size:16px}
+.count{font-size:13px;opacity:.7;font-weight:400}
+.err{color:#ff5370}.okc{color:#3ddc84}
 </style></head><body>
-<header><h1 id="t1"></h1><p id="t2"></p></header>
+<header><h1 id="t_title"></h1><p id="t_sub"></p></header>
 <div class="box">
-<label class="btn"><span id="t3"></span><input id="f" type="file" accept="image/*" multiple></label>
-<div id="status"></div>
-<div class="row"><span id="t4"></span><select id="iv"></select></div>
+<label class="btn pick"><span id="t_pick"></span><input id="f" type="file" accept="image/*" multiple></label>
+<h2 id="selH" style="display:none"><span id="t_sel"></span><span class="count" id="selN"></span></h2>
+<div class="grid" id="sel"></div>
+<button class="btn go" id="go" disabled></button>
+<div id="status"></div><div class="bar"><i id="pb"></i></div>
+<h2><span id="t_on"></span><span class="count" id="tvN"></span></h2>
 <div class="grid" id="g"></div>
+<h2><span id="t_every"></span></h2>
+<div class="row"><select id="iv"></select></div>
 </div>
 <script>
-const T=__T__;const fm=(s,a,b)=>s.replace('%1',a).replace('%2',b);
-document.getElementById('t1').textContent=T.p_title;document.getElementById('t2').textContent=T.p_sub;
-document.getElementById('t3').textContent=T.p_pick;document.getElementById('t4').textContent=T.p_every;
-const st=document.getElementById('status'),g=document.getElementById('g'),iv=document.getElementById('iv');
+const T=__T__;const fm=(s,a,b)=>String(s).replace('%1',a).replace('%2',b);
+const $=id=>document.getElementById(id);
+$('t_title').textContent=T.p_title;$('t_sub').textContent=T.p_sub;$('t_pick').textContent=T.p_pick;
+$('t_sel').textContent=T.p_sel;$('t_on').textContent=T.p_on;$('t_every').textContent=T.p_every;
+const st=$('status'),pb=$('pb'),g=$('g'),iv=$('iv'),sel=$('sel'),go=$('go');
 [10,20,30,60,300].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v<60?T.sec.replace('%d',v):T.min.replace('%d',v/60);iv.appendChild(o);});
-async function load(){const r=await fetch('/list');const j=await r.json();iv.value=String(j.interval);
-g.innerHTML='';j.photos.slice().reverse().forEach(n=>{const d=document.createElement('div');d.className='item';
-d.innerHTML='<img loading="lazy" src="/img?n='+n+'"><button>✕</button>';
-d.querySelector('button').onclick=async()=>{if(!confirm(T.p_del))return;await fetch('/delete?n='+n,{method:'POST'});load();};g.appendChild(d);});
-if(!j.photos.length)g.innerHTML='<p>'+T.p_none+'</p>';}
+let chosen=[];
+function drawChosen(){sel.innerHTML='';$('selH').style.display=chosen.length?'flex':'none';$('selN').textContent=chosen.length;
+ chosen.forEach((c,i)=>{const d=document.createElement('div');d.className='item'+(c.state?' '+c.state:'');
+  d.innerHTML='<img src="'+c.url+'"><button>✕</button>';
+  d.querySelector('button').onclick=()=>{URL.revokeObjectURL(c.url);chosen.splice(i,1);drawChosen();};sel.appendChild(d);});
+ go.disabled=!chosen.length;go.textContent=fm(T.p_go,chosen.length,'');}
+$('f').onchange=e=>{for(const f of e.target.files)chosen.push({file:f,url:URL.createObjectURL(f)});e.target.value='';st.textContent='';pb.style.width='0';drawChosen();};
+async function load(){try{const r=await fetch('/list',{cache:'no-store'});const j=await r.json();iv.value=String(j.interval);
+ $('tvN').textContent=j.photos.length;g.innerHTML='';
+ j.photos.slice().reverse().forEach(n=>{const d=document.createElement('div');d.className='item';
+  d.innerHTML='<img loading="lazy" src="/img?n='+n+'"><button>✕</button>';
+  d.querySelector('button').onclick=async()=>{if(!confirm(T.p_del))return;await fetch('/delete?n='+n,{method:'POST'});load();};g.appendChild(d);});
+ if(!j.photos.length)g.innerHTML='<p>'+T.p_none+'</p>';}catch(x){st.innerHTML='<span class="err">'+T.p_conn+'</span>';}}
 iv.onchange=()=>fetch('/interval?s='+iv.value,{method:'POST'});
 function shrink(file){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file);const im=new Image();
-im.onload=()=>{const W=1920,H=1080;let s=Math.min(1,Math.max(W/im.width,H/im.height));if(s*im.width>3000)s=3000/im.width;
-const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
-c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):bad(),'image/jpeg',0.86);};
-im.onerror=bad;im.src=u;});}
-document.getElementById('f').onchange=async e=>{const fs=[...e.target.files];let i=0;
-for(const f of fs){i++;st.textContent=fm(T.p_up,i,fs.length);
-try{const b=await shrink(f);const r=await fetch('/upload',{method:'POST',body:b});if(!r.ok)throw 0;}catch(x){st.textContent=fm(T.p_err,i,'');}}
-st.textContent=fm(T.p_done,fs.length,'');e.target.value='';load();};
-load();
+ im.onload=()=>{const W=1920,H=1080;let s=Math.min(1,Math.max(W/im.width,H/im.height));if(s*im.width>3000)s=3000/im.width;
+ const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+ c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):bad('jpg'),'image/jpeg',0.86);};
+ im.onerror=()=>bad('img');im.src=u;});}
+go.onclick=async()=>{go.disabled=true;let ok=0,i=0;const n=chosen.length;
+ for(const c of chosen){i++;st.textContent=fm(T.p_up,i,n);pb.style.width=((i-1)/n*100)+'%';
+  try{const b=await shrink(c.file);const r=await fetch('/upload',{method:'POST',body:b});if(!r.ok)throw r.status;c.state='ok';ok++;}
+  catch(x){c.state='bad';}
+  drawChosen();go.disabled=true;}
+ pb.style.width='100%';
+ st.innerHTML=ok===n?'<span class="okc">'+fm(T.p_done,ok,'')+'</span>':'<span class="err">'+fm(T.p_part,ok,n)+'</span>';
+ chosen=chosen.filter(c=>c.state!=='ok');drawChosen();load();};
+drawChosen();load();
 </script></body></html>
 """
     }

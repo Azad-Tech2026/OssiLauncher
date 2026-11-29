@@ -170,6 +170,9 @@ class SettingsActivity : Activity() {
     private fun fillClock() {
         option("o_c24", listOf(T.s("v_24"), T.s("v_12")), key = "clock24")
         option("o_csec", listOf(T.s("v_no"), T.s("v_yes")), key = "clockSec")
+        option("o_cstyle", listOf("v_cs_light", "v_cs_bold", "v_cs_neon", "v_cs_grad", "v_cs_digital", "v_cs_glass").map(T::s), key = "clockStyle")
+        option("o_ccolor", listOf("v_accentc", "v_white", "v_gold", "v_silver").map(T::s), key = "clockColor",
+            colorOf = { i -> intArrayOf(Ui.accent, 0xFFFFFFFF.toInt(), 0xFFFFC857.toInt(), 0xFFD7DEE8.toInt())[i] })
         option("o_csize", sizes(), key = "clockSize", def = 1)
         option("o_date", onOff(), key = "showDate")
         option("o_cpos", listOf(T.s("v_top"), T.s("v_center")), key = "clockPos")
