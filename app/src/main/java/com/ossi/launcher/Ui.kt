@@ -107,6 +107,97 @@ object Ui {
         return frame
     }
 
+    private fun focusAnim(v: View, has: Boolean, scale: Float) {
+        v.animate().scaleX(if (has) scale else 1f).scaleY(if (has) scale else 1f).setDuration(110).start()
+    }
+
+    /** Pill in the top bar: icon + text. */
+    fun navChip(ctx: Context, label: String, icon: Drawable?, onClick: () -> Unit): LinearLayout {
+        val chip = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(ctx, 12f), dp(ctx, 7f), dp(ctx, 12f), dp(ctx, 7f))
+            isFocusable = true; isClickable = true
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(ctx, 6f) }
+        }
+        val iv = ImageView(ctx).apply { setImageDrawable(icon) }
+        chip.addView(iv, LinearLayout.LayoutParams(dp(ctx, 15f), dp(ctx, 15f)).apply { marginEnd = dp(ctx, 7f) })
+        val tv = text(ctx, label, 14f)
+        chip.addView(tv)
+        fun bg(f: Boolean) = GradientDrawable().apply {
+            cornerRadius = dp(ctx, 18f).toFloat()
+            setColor(if (f) 0x33FFFFFF else 0x00000000)
+            if (f) setStroke(dp(ctx, 1.5f), CYAN)
+        }
+        chip.background = bg(false)
+        chip.setOnFocusChangeListener { v, has -> v.background = bg(has); focusAnim(v, has, 1.06f) }
+        chip.setOnClickListener { onClick() }
+        return chip
+    }
+
+    /** Big gradient pill button (hero). */
+    fun heroButton(ctx: Context, label: String, onClick: () -> Unit): TextView {
+        val tv = text(ctx, label, 16f, bold = true).apply {
+            setPadding(dp(ctx, 22f), dp(ctx, 11f), dp(ctx, 22f), dp(ctx, 11f))
+            isFocusable = true; isClickable = true
+            setShadowLayer(0f, 0f, 0f, 0)
+        }
+        fun bg(f: Boolean) = GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT,
+            intArrayOf(0xFF00B8D4.toInt(), 0xFF7C3AED.toInt())).apply {
+            cornerRadius = dp(ctx, 26f).toFloat()
+            if (f) setStroke(dp(ctx, 2f), Color.WHITE)
+        }
+        tv.background = bg(false)
+        tv.setOnFocusChangeListener { v, has -> v.background = bg(has); focusAnim(v, has, 1.07f) }
+        tv.setOnClickListener { onClick() }
+        return tv
+    }
+
+    /** Dock item: rounded glass icon box with the app name underneath. */
+    fun dockItem(ctx: Context, label: String, icon: Drawable?, iconBg: Int? = null,
+                 onClick: () -> Unit, onMenu: (() -> Unit)? = null): LinearLayout {
+        val item = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            isFocusable = true; isClickable = true
+            clipChildren = false
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 96f), -2).apply {
+                marginStart = dp(ctx, 9f); marginEnd = dp(ctx, 9f)
+            }
+            contentDescription = label
+        }
+        val box = FrameLayout(ctx)
+        fun bg(f: Boolean) = GradientDrawable().apply {
+            cornerRadius = dp(ctx, 22f).toFloat()
+            setColor(iconBg ?: if (f) 0x33FFFFFF else 0x1FFFFFFF)
+            setStroke(dp(ctx, if (f) 2.5f else 1f), if (f) CYAN else 0x22FFFFFF)
+        }
+        box.background = bg(false)
+        val iv = ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageDrawable(icon) }
+        box.addView(iv, FrameLayout.LayoutParams(dp(ctx, 46f), dp(ctx, 46f), Gravity.CENTER))
+        item.addView(box, LinearLayout.LayoutParams(dp(ctx, 74f), dp(ctx, 74f)))
+        val tv = text(ctx, label, 13f, bold = true).apply {
+            gravity = Gravity.CENTER; maxLines = 1; alpha = 0.9f
+            setPadding(0, dp(ctx, 9f), 0, 0)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        item.addView(tv, LinearLayout.LayoutParams(-1, -2))
+        item.setOnFocusChangeListener { _, has ->
+            box.background = bg(has)
+            box.animate().scaleX(if (has) 1.15f else 1f).scaleY(if (has) 1.15f else 1f)
+                .translationY(if (has) -dp(ctx, 4f).toFloat() else 0f).setDuration(110).start()
+            tv.alpha = if (has) 1f else 0.9f
+        }
+        item.setOnClickListener { onClick() }
+        if (onMenu != null) {
+            item.setOnLongClickListener { onMenu(); true }
+            item.setOnKeyListener { _, code, ev ->
+                if (code == KeyEvent.KEYCODE_MENU && ev.action == KeyEvent.ACTION_UP) { onMenu(); true } else false
+            }
+        }
+        return item
+    }
+
     fun hideSystemUi(v: View) {
         @Suppress("DEPRECATION")
         v.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION

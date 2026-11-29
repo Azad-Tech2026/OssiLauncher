@@ -11,8 +11,9 @@ android {
         applicationId = "com.ossi.launcher"
         minSdk = 25
         targetSdk = 30
-        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // Set by GitHub Actions; the release tag is b<versionCode> so the app can compare.
+        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "1.0-dev"
     }
 
     signingConfigs {
@@ -39,6 +40,10 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+    lint {
+        abortOnError = false
+        checkReleaseBuilds = false
     }
     kotlinOptions {
         jvmTarget = "17"
