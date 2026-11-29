@@ -49,3 +49,8 @@ android {
         jvmTarget = "17"
     }
 }
+
+dependencies {
+    // QR code on the Photos screen (pure Java, tiny after R8).
+    implementation("com.google.zxing:core:3.5.3")
+}

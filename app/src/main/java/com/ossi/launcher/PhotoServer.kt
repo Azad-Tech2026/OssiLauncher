@@ -17,7 +17,7 @@ import java.util.concurrent.Executors
  * The phone opens http://<fire-stick-ip>:8765, the page shrinks photos in the
  * phone's browser and uploads them one by one (raw JPEG body, no multipart).
  */
-class PhotoServer(private val ctx: Context, private val onChange: () -> Unit) {
+class PhotoServer(private val ctx: Context, private val onChange: () -> Unit, private val onVisit: (String) -> Unit = {}) {
     private var server: ServerSocket? = null
     private val pool = Executors.newFixedThreadPool(3)
     @Volatile private var running = false
@@ -76,6 +76,7 @@ class PhotoServer(private val ctx: Context, private val onChange: () -> Unit) {
         sock.use { s ->
             try {
                 s.soTimeout = 30000
+                onVisit(s.inetAddress?.hostAddress ?: "?")
                 val inp = BufferedInputStream(s.getInputStream())
                 val out = s.getOutputStream()
                 val reqLine = readLine(inp) ?: return
