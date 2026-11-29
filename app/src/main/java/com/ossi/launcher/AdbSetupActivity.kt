@@ -1,164 +1,120 @@
 package com.ossi.launcher
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
-import dadb.AdbKeyPair
-import dadb.Dadb
-import java.io.File
-import kotlin.concurrent.thread
 
 /**
- * Sends the one-time setup commands to the Fire TV's own ADB (127.0.0.1:5555),
- * so no PC or third-party app is needed. The Fire TV asks once to allow the connection.
+ * Home-button / autostart setup. Amazon blocks apps from using the Fire TV's own ADB,
+ * so the one-time commands must come from another device (laptop or phone).
+ * This screen shows what is already active and exactly what to send.
  */
 class AdbSetupActivity : Activity() {
 
-    private val main = Handler(Looper.getMainLooper())
-    private lateinit var status: TextView
-    private val marks = ArrayList<TextView>()
-    @Volatile private var busy = false
+    private val checks = ArrayList<Pair<TextView, () -> Boolean>>()
 
     private fun dp(v: Float) = Ui.dp(this, v)
-
-    private val pkg get() = packageName
-    private val service get() = "$pkg/$pkg.HomeWatchService"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
         val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0xFF0B1020.toInt(), 0xFF121833.toInt(), 0xFF0B1020.toInt()))
-            setPadding(dp(60f), dp(34f), dp(60f), dp(20f))
+            setPadding(dp(44f), dp(28f), dp(44f), dp(20f))
+            clipChildren = false
         }
         Ui.direction(page)
-        page.addView(Ui.text(this, T.s("adb_title"), 28f, bold = true))
-        page.addView(Ui.text(this, T.s("adb_intro"), 16f, color = 0xCCFFFFFF.toInt()).apply { setPadding(0, dp(10f), 0, dp(16f)) })
 
-        for (k in listOf("adb_s1", "adb_s2", "adb_s3", "adb_s4", "adb_s5")) {
+        // Status column
+        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
+        left.addView(Ui.text(this, T.s("adb_title"), 26f, bold = true))
+        left.addView(Ui.text(this, T.s("adb_why"), 14f, color = 0xBBFFFFFF.toInt()).apply { setPadding(0, dp(8f), 0, dp(14f)) })
+        fun check(key: String, test: () -> Boolean) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(16f), dp(9f), dp(16f), dp(9f))
+                setPadding(dp(14f), dp(9f), dp(14f), dp(9f))
                 background = GradientDrawable().apply { cornerRadius = dp(12f).toFloat(); setColor(0x0FFFFFFF) }
             }
-            val mark = Ui.text(this, "○", 18f, bold = true, color = 0x88FFFFFF.toInt())
-            row.addView(mark, LinearLayout.LayoutParams(dp(34f), -2))
-            row.addView(Ui.text(this, T.s(k), 16f))
-            marks += mark
-            page.addView(row, LinearLayout.LayoutParams(dp(560f), -2).apply { bottomMargin = dp(6f) })
+            val mark = Ui.text(this, "", 18f, bold = true)
+            row.addView(mark, LinearLayout.LayoutParams(dp(32f), -2))
+            row.addView(Ui.text(this, T.s(key), 16f))
+            left.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6f) })
+            checks += mark to test
         }
+        check("adb_s2") { homeActive() }
+        check("adb_s1") { Settings.canDrawOverlays(this) }
+        check("adb_s4") { Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls() }
+        check("adb_s5") { checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED }
 
-        status = Ui.text(this, "", 17f, bold = true).apply { setPadding(0, dp(14f), 0, dp(10f)) }
-        page.addView(status)
-
-        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false; setPadding(0, dp(6f), 0, dp(6f)) }
-        val start = Ui.navChip(this, T.s("adb_start"), getDrawable(R.drawable.ic_check)) { runSetup() }
-        buttons.addView(start)
-        buttons.addView(Ui.navChip(this, T.s("adb_open_dev"), getDrawable(R.drawable.ic_settings)) {
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false
+            setPadding(dp(4f), dp(14f), dp(4f), dp(8f))
+        }
+        val dev = Ui.navChip(this, T.s("adb_open_dev"), getDrawable(R.drawable.ic_settings)) {
             try { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             catch (_: Throwable) { try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Throwable) { } }
+        }
+        buttons.addView(dev)
+        left.addView(buttons)
+        page.addView(left, LinearLayout.LayoutParams(dp(400f), -1))
+
+        // How-to column
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { cornerRadius = dp(20f).toFloat(); setColor(0x14FFFFFF) }
+            setPadding(dp(24f), dp(18f), dp(24f), dp(18f))
+        }
+        val ip = PhotoHost.localIp() ?: "?"
+        box.addView(Ui.text(this, T.s("adb_pc_title"), 18f, bold = true, color = Ui.accent))
+        box.addView(Ui.text(this, T.f("adb_pc_steps", ip), 14.5f, color = 0xE6FFFFFF.toInt()).apply {
+            setPadding(0, dp(6f), 0, dp(14f)); setLineSpacing(0f, 1.25f)
         })
-        buttons.addView(Ui.navChip(this, T.s("adb_off"), getDrawable(R.drawable.ic_info)) { turnOffAdb() })
-        page.addView(buttons)
+        box.addView(Ui.text(this, T.s("adb_phone_title"), 18f, bold = true, color = Ui.accent))
+        val cmds = listOf(
+            "adb connect $ip:5555",
+            "adb shell appops set $packageName SYSTEM_ALERT_WINDOW allow",
+            "adb shell settings put secure enabled_accessibility_services $packageName/$packageName.HomeWatchService",
+            "adb shell settings put secure accessibility_enabled 1",
+            "adb shell appops set $packageName REQUEST_INSTALL_PACKAGES allow",
+            "adb shell pm grant $packageName android.permission.ACCESS_FINE_LOCATION",
+        )
+        box.addView(Ui.text(this, cmds.joinToString("\n"), 12.5f, color = 0xFFD7DEE8.toInt()).apply {
+            typeface = android.graphics.Typeface.MONOSPACE
+            layoutDirection = View.LAYOUT_DIRECTION_LTR; textDirection = View.TEXT_DIRECTION_LTR
+            setPadding(0, dp(6f), 0, 0); setLineSpacing(0f, 1.2f)
+        })
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(box) }
+        page.addView(scroll, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(28f) })
 
         setContentView(page)
         Ui.hideSystemUi(page)
-        start.post { start.requestFocus() }
+        dev.post { dev.requestFocus() }
     }
 
     override fun onResume() {
         super.onResume()
-        if (!busy) showAdbState()
-    }
-
-    private fun adbEnabled(): Boolean =
-        try { Settings.Global.getInt(contentResolver, Settings.Global.ADB_ENABLED, 0) == 1 } catch (_: Throwable) { true }
-
-    private fun showAdbState() {
-        if (!adbEnabled()) { status.text = T.s("adb_need"); status.setTextColor(0xFFFFC857.toInt()) }
-        else if (status.text.isNullOrEmpty() || status.currentTextColor == 0xFFFFC857.toInt()) status.text = ""
-    }
-
-    private fun mark(i: Int, ok: Boolean?) = main.post {
-        marks.getOrNull(i)?.apply {
-            text = when (ok) { null -> "…"; true -> "✓"; false -> "✗" }
-            setTextColor(when (ok) { null -> 0xFFFFC857.toInt(); true -> 0xFF3DDC84.toInt(); false -> 0xFFFF5370.toInt() })
+        for ((mark, test) in checks) {
+            val ok = try { test() } catch (_: Throwable) { false }
+            mark.text = if (ok) "✓" else "✗"
+            mark.setTextColor(if (ok) 0xFF3DDC84.toInt() else 0xFFFF5370.toInt())
         }
     }
 
-    private fun say(s: String, color: Int) = main.post { status.text = s; status.setTextColor(color) }
-
-    private fun keyPair(): AdbKeyPair {
-        val priv = File(filesDir, "adbkey")
-        val pub = File(filesDir, "adbkey.pub")
-        if (!priv.exists() || !pub.exists()) AdbKeyPair.generate(priv, pub)
-        return AdbKeyPair.read(priv, pub)
-    }
-
-    private fun runSetup() {
-        if (busy) return
-        if (!adbEnabled()) { showAdbState(); return }
-        busy = true
-        marks.indices.forEach { i -> mark(i, null) }
-        say(T.s("adb_connecting"), 0xFFFFC857.toInt())
-        thread(isDaemon = true) {
-            try {
-                Dadb.create("127.0.0.1", 5555, keyPair()).use { adb ->
-                    fun sh(cmd: String) = adb.shell(cmd)
-
-                    // 1) start after boot (overlay permission lets the boot receiver open the launcher)
-                    mark(0, sh("appops set $pkg SYSTEM_ALERT_WINDOW allow").exitCode == 0)
-
-                    // 2) add our Home-button service, keeping any other enabled services
-                    val current = sh("settings get secure enabled_accessibility_services").output.trim()
-                    val list = current.split(':').map { it.trim() }
-                        .filter { it.isNotEmpty() && it != "null" && it != service }
-                    val merged = (list + service).joinToString(":")
-                    mark(1, sh("settings put secure enabled_accessibility_services $merged").exitCode == 0)
-
-                    // 3) accessibility on
-                    mark(2, sh("settings put secure accessibility_enabled 1").exitCode == 0)
-
-                    // 4) allow self-updates without asking
-                    mark(3, sh("appops set $pkg REQUEST_INSTALL_PACKAGES allow").exitCode == 0)
-
-                    // 5) Wi-Fi name on the Wi-Fi screen
-                    mark(4, sh("pm grant $pkg android.permission.ACCESS_FINE_LOCATION").exitCode == 0)
-                }
-                say(T.s("adb_ok"), 0xFF3DDC84.toInt())
-            } catch (e: Throwable) {
-                say(T.f("adb_fail", e.message ?: e.javaClass.simpleName), 0xFFFF5370.toInt())
-            } finally {
-                busy = false
-            }
-        }
-    }
-
-    private fun turnOffAdb() {
-        if (busy) return
-        if (!adbEnabled()) { say(T.s("adb_off_done"), 0xFF3DDC84.toInt()); return }
-        busy = true
-        thread(isDaemon = true) {
-            try {
-                Dadb.create("127.0.0.1", 5555, keyPair()).use { it.shell("settings put global adb_enabled 0") }
-            } catch (_: Throwable) {
-                // The connection drops as soon as ADB turns off; that's expected.
-            }
-            busy = false
-            main.postDelayed({
-                if (!adbEnabled()) say(T.s("adb_off_done"), 0xFF3DDC84.toInt())
-                else say(T.f("adb_fail", "adb"), 0xFFFF5370.toInt())
-            }, 800)
-        }
-    }
+    private fun homeActive(): Boolean = try {
+        Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            ?.contains(packageName) == true
+    } catch (_: Throwable) { false }
 }

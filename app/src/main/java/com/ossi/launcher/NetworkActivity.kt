@@ -61,6 +61,7 @@ class NetworkActivity : Activity() {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply { cornerRadius = dp(26f).toFloat(); setColor(0x14FFFFFF) }
             setPadding(dp(26f), dp(26f), dp(26f), dp(26f))
+            clipChildren = false; clipToPadding = false
         }
         card.addView(Ui.text(this, T.s("net_title"), 24f, bold = true).apply { gravity = Gravity.CENTER })
         speed = Ui.text(this, "—", 86f, color = Ui.accent).apply { typeface = Fonts.light(); gravity = Gravity.CENTER; includeFontPadding = false }
@@ -75,7 +76,7 @@ class NetworkActivity : Activity() {
         phase = Ui.text(this, "", 16f, color = 0xDDFFFFFF.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, dp(12f), 0, 0) }
         card.addView(phase)
 
-        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; clipChildren = false }
+        val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; clipChildren = false; clipToPadding = false; setPadding(dp(6f), dp(6f), dp(6f), dp(6f)) }
         buttons.addView(Ui.navChip(this, T.s("net_again"), getDrawable(R.drawable.ic_update)) { startTest() })
         buttons.addView(Ui.navChip(this, T.s("net_sys"), getDrawable(R.drawable.ic_wifi)) {
             try { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Throwable) { }

@@ -14,6 +14,10 @@ object T {
     }
 
     private val ar = mapOf(
+        "adb_why" to "أمازون منعت التطبيقات تبعت أوامر للفاير ستيك من جوّاه، فلازم تنبعت مرة وحدة من اللابتوب أو الموبايل. بعدها بتضل شغالة.",
+        "adb_pc_title" to "💻 من اللابتوب (الأسهل والأوثق)",
+        "adb_pc_steps" to "1. نزّل «SDK Platform-Tools for Windows» من موقع Google الرسمي: developer.android.com/tools/releases/platform-tools\n2. نزّل ملف ossi-setup.bat من GitHub: github.com/azadiapk-tech/ossi-launcher ← tools\n3. حطّو بمجلد platform-tools وكبس عليه دبل كليك\n4. اكتب عنوان الفاير ستيك: %s\n5. عالتلفزيون اختار «دائماً» واكبس OK",
+        "adb_phone_title" to "📱 أو من الموبايل (Squiffix أو أي تطبيق ADB):",
         "qr_home" to "🏠 بالبيت (نفس الواي فاي)", "qr_cloud" to "🌍 من أي مكان (عن طريق النت)", "p_sel" to "الصور المختارة", "p_go" to "⬆ ارفع %1 صورة عالتلفزيون", "p_on" to "الصور الموجودة عالتلفزيون", "p_part" to "انرفع %1 من %2 – الصور اللي عليها ✗ ضلّت هون، جرّب كمان مرة", "p_conn" to "ما قدرت اتصل بالتلفزيون، حدّث الصفحة", "o_cstyle" to "شكل الساعة", "o_ccolor" to "لون الساعة", "v_cs_light" to "رفيع", "v_cs_bold" to "عريض", "v_cs_neon" to "نيون متوهّج", "v_cs_grad" to "تدرّج ملوّن", "v_cs_digital" to "رقمي", "v_cs_glass" to "كرت زجاجي", "v_accentc" to "لون الثيم", "v_silver" to "فضّي",
         "adb_title" to "تفعيل زر Home تلقائياً", "adb_row" to "تفعيل زر Home والتشغيل التلقائي",
         "adb_intro" to "اللانشر رح يبعت الأوامر لحالو للفاير ستيك، بدون أي تطبيق تاني.\nإذا طلع عالشاشة سؤال \"السماح بتصحيح الأخطاء؟\" اختار \"دائماً\" واكبس OK.",
@@ -87,6 +91,10 @@ object T {
     )
 
     private val de = mapOf(
+        "adb_why" to "Amazon verbietet Apps, dem Fire TV selbst ADB-Befehle zu schicken. Sie müssen einmalig vom Laptop oder Handy kommen und bleiben danach aktiv.",
+        "adb_pc_title" to "💻 Vom Laptop (am einfachsten)",
+        "adb_pc_steps" to "1. «SDK Platform-Tools for Windows» von Google laden: developer.android.com/tools/releases/platform-tools\n2. ossi-setup.bat von GitHub laden: github.com/azadiapk-tech/ossi-launcher ← tools\n3. In den Ordner platform-tools legen und doppelklicken\n4. IP-Adresse des Fire TV eingeben: %s\n5. Am Fernseher «Immer erlauben» wählen und OK drücken",
+        "adb_phone_title" to "📱 Oder vom Handy (Squiffix oder andere ADB-App):",
         "qr_home" to "🏠 Zuhause (gleiches WLAN)", "qr_cloud" to "🌍 Von überall (Internet)", "p_sel" to "Ausgewählte Fotos", "p_go" to "⬆ %1 Foto(s) zum Fernseher hochladen", "p_on" to "Fotos auf dem Fernseher", "p_part" to "%1 von %2 hochgeladen – Fotos mit ✗ bleiben hier, bitte erneut versuchen", "p_conn" to "Keine Verbindung zum Fernseher – Seite neu laden", "o_cstyle" to "Uhr-Stil", "o_ccolor" to "Uhrfarbe", "v_cs_light" to "Dünn", "v_cs_bold" to "Fett", "v_cs_neon" to "Neon-Glühen", "v_cs_grad" to "Farbverlauf", "v_cs_digital" to "Digital", "v_cs_glass" to "Glaskarte", "v_accentc" to "Designfarbe", "v_silver" to "Silber",
         "adb_title" to "Home-Taste automatisch aktivieren", "adb_row" to "Home-Taste & Autostart aktivieren",
         "adb_intro" to "Der Launcher sendet die Befehle selbst an den Fire TV – ohne andere App.\nWenn auf dem Bildschirm \"USB-Debugging zulassen?\" erscheint: \"Immer\" wählen und OK drücken.",
@@ -158,6 +166,10 @@ object T {
     )
 
     private val en = mapOf(
+        "adb_why" to "Amazon blocks apps from sending ADB commands to the Fire TV itself, so they must be sent once from a laptop or phone. They stay active afterwards.",
+        "adb_pc_title" to "💻 From a laptop (easiest)",
+        "adb_pc_steps" to "1. Download «SDK Platform-Tools for Windows» from Google: developer.android.com/tools/releases/platform-tools\n2. Download ossi-setup.bat from GitHub: github.com/azadiapk-tech/ossi-launcher ← tools\n3. Put it in the platform-tools folder and double-click it\n4. Enter the Fire TV address: %s\n5. On the TV choose «Always allow» and press OK",
+        "adb_phone_title" to "📱 Or from a phone (Squiffix or any ADB app):",
         "qr_home" to "🏠 At home (same Wi-Fi)", "qr_cloud" to "🌍 From anywhere (internet)", "p_sel" to "Selected photos", "p_go" to "⬆ Upload %1 photo(s) to the TV", "p_on" to "Photos on the TV", "p_part" to "Uploaded %1 of %2 – photos marked ✗ stay here, try again", "p_conn" to "Can't reach the TV – reload the page", "o_cstyle" to "Clock style", "o_ccolor" to "Clock colour", "v_cs_light" to "Light", "v_cs_bold" to "Bold", "v_cs_neon" to "Neon glow", "v_cs_grad" to "Gradient", "v_cs_digital" to "Digital", "v_cs_glass" to "Glass card", "v_accentc" to "Theme colour", "v_silver" to "Silver",
         "adb_title" to "Enable Home button automatically", "adb_row" to "Enable Home button & autostart",
         "adb_intro" to "The launcher sends the commands to the Fire TV by itself – no other app needed.\nIf the screen asks \"Allow USB debugging?\", choose \"Always\" and press OK.",
