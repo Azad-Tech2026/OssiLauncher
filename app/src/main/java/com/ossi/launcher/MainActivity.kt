@@ -238,6 +238,12 @@ class MainActivity : Activity() {
         restoreFocus()
         startSlideshow()
         main.post(updatePoll)
+        // Photo upload page stays reachable from the phone while the home screen is shown.
+        PhotoHost.acquire(this, photoListener)
+    }
+
+    private val photoListener = object : PhotoHost.Listener {
+        override fun onPhotosChanged() { startSlideshow() }
     }
 
     override fun onPause() {
@@ -246,6 +252,7 @@ class MainActivity : Activity() {
         main.removeCallbacks(nextPhoto)
         main.removeCallbacks(secondTick)
         main.removeCallbacks(updatePoll)
+        PhotoHost.release(photoListener)
         rememberFocus()
     }
 

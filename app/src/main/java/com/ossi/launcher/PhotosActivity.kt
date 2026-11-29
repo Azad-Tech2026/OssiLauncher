@@ -24,7 +24,6 @@ import java.util.Date
  * screen is open, and the screen shows whether the phone actually reached it.
  */
 class PhotosActivity : Activity() {
-    private var server: PhotoServer? = null
     private lateinit var count: TextView
     private lateinit var url: TextView
     private lateinit var status: TextView
@@ -82,34 +81,36 @@ class PhotosActivity : Activity() {
         updateCount()
     }
 
-    override fun onStart() {
-        super.onStart()
-        val ip = localIp()
-        if (ip == null) { url.text = T.s("no_wifi"); return }
-        val timeFmt = SimpleDateFormat("HH:mm:ss", T.locale())
-        val srv = PhotoServer(applicationContext,
-            onChange = { runOnUiThread { updateCount() } },
-            onVisit = { from -> runOnUiThread {
-                visit.text = T.f("srv_visit", from, timeFmt.format(Date()))
-                visit.setTextColor(0xFF3DDC84.toInt())
-            } })
-        server = srv
-        srv.start { port, err ->
-            runOnUiThread {
-                val address = if (port != null) "http://$ip:$port" else "http://$ip"
-                url.text = address
-                if (port != null) {
-                    status.text = T.s("srv_ok"); status.setTextColor(0xFF3DDC84.toInt())
-                    qr.setImageBitmap(qrBitmap(address, dp(250f)))
-                } else {
-                    status.text = T.f("srv_err", err ?: "?"); status.setTextColor(0xFFFF5370.toInt())
-                }
+    private var ip: String? = null
+    private val timeFmt by lazy { SimpleDateFormat("HH:mm:ss", T.locale()) }
+
+    private val listener = object : PhotoHost.Listener {
+        override fun onStatus(port: Int?, error: String?) {
+            val address = if (port != null) "http://$ip:$port" else "http://$ip"
+            url.text = address
+            if (port != null) {
+                status.text = T.s("srv_ok"); status.setTextColor(0xFF3DDC84.toInt())
+                qr.setImageBitmap(qrBitmap(address, dp(250f)))
+            } else {
+                status.text = T.f("srv_err", error ?: "?"); status.setTextColor(0xFFFF5370.toInt())
             }
         }
+        override fun onVisit(from: String) {
+            visit.text = T.f("srv_visit", from, timeFmt.format(Date()))
+            visit.setTextColor(0xFF3DDC84.toInt())
+        }
+        override fun onPhotosChanged() = updateCount()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        ip = localIp()
+        if (ip == null) { url.text = T.s("no_wifi"); return }
+        PhotoHost.acquire(this, listener)
     }
 
     override fun onStop() {
-        server?.stop(); server = null
+        if (ip != null) PhotoHost.release(listener)
         super.onStop()
     }
 
