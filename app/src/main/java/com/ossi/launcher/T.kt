@@ -14,7 +14,7 @@ object T {
     }
 
     private val ar = mapOf(
-        "adb_why" to "أمازون منعت التطبيقات تبعت أوامر للفاير ستيك من جوّاه، فلازم تنبعت مرة وحدة من اللابتوب أو الموبايل. بعدها بتضل شغالة.",
+        "o_fit" to "عرض الصور", "v_fit_auto" to "تلقائي (الطولية كاملة)", "v_fit_fill" to "ملء الشاشة", "v_fit_whole" to "الصورة كاملة دايماً", "p_whole" to "كاملة", "p_fill" to "ملء الشاشة", "p_drag" to "اسحب الصورة لتختار الجزء اللي بيطلع", "adb_why" to "أمازون منعت التطبيقات تبعت أوامر للفاير ستيك من جوّاه، فلازم تنبعت مرة وحدة من اللابتوب أو الموبايل. بعدها بتضل شغالة.",
         "adb_pc_title" to "💻 من اللابتوب (الأسهل والأوثق)",
         "adb_pc_steps" to "1. نزّل «SDK Platform-Tools for Windows» من موقع Google الرسمي: developer.android.com/tools/releases/platform-tools\n2. نزّل ملف ossi-setup.bat من GitHub: github.com/azadiapk-tech/ossi-launcher ← tools\n3. حطّو بمجلد platform-tools وكبس عليه دبل كليك\n4. اكتب عنوان الفاير ستيك: %s\n5. عالتلفزيون اختار «دائماً» واكبس OK",
         "adb_phone_title" to "📱 أو من الموبايل (Squiffix أو أي تطبيق ADB):",
@@ -91,7 +91,7 @@ object T {
     )
 
     private val de = mapOf(
-        "adb_why" to "Amazon verbietet Apps, dem Fire TV selbst ADB-Befehle zu schicken. Sie müssen einmalig vom Laptop oder Handy kommen und bleiben danach aktiv.",
+        "o_fit" to "Fotos anzeigen", "v_fit_auto" to "Automatisch (Hochformat ganz)", "v_fit_fill" to "Bildschirm füllen", "v_fit_whole" to "Immer ganzes Foto", "p_whole" to "Ganz", "p_fill" to "Füllen", "p_drag" to "Foto ziehen, um den Ausschnitt zu wählen", "adb_why" to "Amazon verbietet Apps, dem Fire TV selbst ADB-Befehle zu schicken. Sie müssen einmalig vom Laptop oder Handy kommen und bleiben danach aktiv.",
         "adb_pc_title" to "💻 Vom Laptop (am einfachsten)",
         "adb_pc_steps" to "1. «SDK Platform-Tools for Windows» von Google laden: developer.android.com/tools/releases/platform-tools\n2. ossi-setup.bat von GitHub laden: github.com/azadiapk-tech/ossi-launcher ← tools\n3. In den Ordner platform-tools legen und doppelklicken\n4. IP-Adresse des Fire TV eingeben: %s\n5. Am Fernseher «Immer erlauben» wählen und OK drücken",
         "adb_phone_title" to "📱 Oder vom Handy (Squiffix oder andere ADB-App):",
@@ -166,7 +166,7 @@ object T {
     )
 
     private val en = mapOf(
-        "adb_why" to "Amazon blocks apps from sending ADB commands to the Fire TV itself, so they must be sent once from a laptop or phone. They stay active afterwards.",
+        "o_fit" to "Show photos", "v_fit_auto" to "Auto (portrait whole)", "v_fit_fill" to "Fill screen", "v_fit_whole" to "Always whole photo", "p_whole" to "Whole", "p_fill" to "Fill", "p_drag" to "Drag the photo to choose what shows", "adb_why" to "Amazon blocks apps from sending ADB commands to the Fire TV itself, so they must be sent once from a laptop or phone. They stay active afterwards.",
         "adb_pc_title" to "💻 From a laptop (easiest)",
         "adb_pc_steps" to "1. Download «SDK Platform-Tools for Windows» from Google: developer.android.com/tools/releases/platform-tools\n2. Download ossi-setup.bat from GitHub: github.com/azadiapk-tech/ossi-launcher ← tools\n3. Put it in the platform-tools folder and double-click it\n4. Enter the Fire TV address: %s\n5. On the TV choose «Always allow» and press OK",
         "adb_phone_title" to "📱 Or from a phone (Squiffix or any ADB app):",
@@ -244,7 +244,7 @@ object T {
 
     /** Strings for the phone upload page as a small JSON object. */
     fun pageJson(): String {
-        val keys = listOf("p_title", "p_sub", "p_pick", "p_every", "p_up", "p_err", "p_done", "p_none", "p_del", "p_sel", "p_go", "p_on", "p_part", "p_conn")
+        val keys = listOf("p_title", "p_sub", "p_pick", "p_every", "p_up", "p_err", "p_done", "p_none", "p_del", "p_sel", "p_go", "p_on", "p_part", "p_conn", "p_whole", "p_fill", "p_drag")
         val o = org.json.JSONObject()
         for (k in keys) o.put(k, s(k))
         o.put("sec", s("v_sec")); o.put("min", s("v_min"))

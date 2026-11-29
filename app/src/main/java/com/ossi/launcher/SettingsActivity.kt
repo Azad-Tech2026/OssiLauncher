@@ -203,10 +203,11 @@ class SettingsActivity : Activity() {
     }
 
     private fun fillPhotos() {
-        val secs = listOf(10, 20, 30, 60, 300)
+        val secs = listOf(5, 10, 20, 30, 60, 300)
         option("o_interval", secs.map { if (it < 60) T.f("v_sec", it) else T.f("v_min", it / 60) },
-            get = { secs.indexOf(Photos.intervalSec(this)).let { i -> if (i < 0) 1 else i } },
+            get = { secs.indexOf(Photos.intervalSec(this)).let { i -> if (i < 0) 2 else i } },
             set = { Photos.setIntervalSec(this, secs[it]) })
+        option("o_fit", listOf(T.s("v_fit_auto"), T.s("v_fit_fill"), T.s("v_fit_whole")), key = "photoFit")
         option("o_order", listOf(T.s("v_seq"), T.s("v_random")), key = "photoOrder")
         option("o_motion", listOf(T.s("v_fade"), T.s("v_zoom")), key = "photoMotion", def = 1)
         option("o_dim", listOf(T.s("v_no"), T.s("v_weak"), T.s("v_medium")), key = "dim")

@@ -527,7 +527,7 @@ class MainActivity : Activity() {
         val w = resources.displayMetrics.widthPixels
         val h = resources.displayMetrics.heightPixels
         io.execute {
-            val bmp: Bitmap = Photos.decode(file, w, h) ?: return@execute
+            val bmp: Bitmap = Photos.decode(file, w, h)?.let { Photos.forScreen(it, w, h) } ?: return@execute
             main.post { photoIndex = idx; markDot(); crossfade(bmp) }
         }
     }

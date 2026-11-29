@@ -201,6 +201,15 @@ input[type=file]{display:none}
 .item.ok::after{content:'✓';position:absolute;bottom:6px;inset-inline-start:8px;color:#3ddc84;font-weight:700;font-size:20px}
 .item.bad::after{content:'✗';position:absolute;bottom:6px;inset-inline-start:8px;color:#ff5370;font-weight:700;font-size:20px}
 .row{display:flex;gap:10px;align-items:center;margin:8px 2px}
+.sel{display:flex;flex-direction:column;gap:14px}
+.ed{background:#141a30;border-radius:16px;padding:8px;position:relative}
+.ed canvas{width:100%;aspect-ratio:16/9;border-radius:12px;display:block;touch-action:none;background:#000}
+.ed .x{position:absolute;top:14px;inset-inline-end:14px;border:0;border-radius:50%;width:32px;height:32px;background:#000b;color:#fff;font-size:16px}
+.modes{display:flex;gap:8px;margin-top:8px}.modes button{flex:1;padding:10px;border-radius:12px;border:1px solid #ffffff33;background:#1c2340;color:#fff;font-size:15px;font-family:inherit}
+.modes button.on{background:#00b8d4;border-color:#00e5ff;color:#071022;font-weight:700}
+.hint{font-size:12px;opacity:.65;margin-top:6px}
+.ed.ok::after{content:'✓';position:absolute;bottom:58px;inset-inline-start:18px;color:#3ddc84;font-weight:700;font-size:26px}
+.ed.bad::after{content:'✗';position:absolute;bottom:58px;inset-inline-start:18px;color:#ff5370;font-weight:700;font-size:26px}
 select{flex:1;padding:12px;border-radius:12px;background:#1a1d26;color:#fff;border:1px solid #333;font-size:16px}
 .count{font-size:13px;opacity:.7;font-weight:400}
 .err{color:#ff5370}.okc{color:#3ddc84}
@@ -209,7 +218,7 @@ select{flex:1;padding:12px;border-radius:12px;background:#1a1d26;color:#fff;bord
 <div class="box">
 <label class="btn pick"><span id="t_pick"></span><input id="f" type="file" accept="image/*" multiple></label>
 <h2 id="selH" style="display:none"><span id="t_sel"></span><span class="count" id="selN"></span></h2>
-<div class="grid" id="sel"></div>
+<div class="sel" id="sel"></div>
 <button class="btn go" id="go" disabled></button>
 <div id="status"></div><div class="bar"><i id="pb"></i></div>
 <h2><span id="t_on"></span><span class="count" id="tvN"></span></h2>
@@ -223,14 +232,32 @@ const $=id=>document.getElementById(id);
 $('t_title').textContent=T.p_title;$('t_sub').textContent=T.p_sub;$('t_pick').textContent=T.p_pick;
 $('t_sel').textContent=T.p_sel;$('t_on').textContent=T.p_on;$('t_every').textContent=T.p_every;
 const st=$('status'),pb=$('pb'),g=$('g'),iv=$('iv'),sel=$('sel'),go=$('go');
-[10,20,30,60,300].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v<60?T.sec.replace('%d',v):T.min.replace('%d',v/60);iv.appendChild(o);});
+[5,10,20,30,60,300].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v<60?T.sec.replace('%d',v):T.min.replace('%d',v/60);iv.appendChild(o);});
 let chosen=[];
+function render(c,cv,W,H){const x=cv.getContext('2d'),im=c.img;cv.width=W;cv.height=H;
+ const cover=Math.max(W/im.width,H/im.height),fit=Math.min(W/im.width,H/im.height);
+ if(c.mode==='whole'){const w=im.width*cover,h=im.height*cover;x.filter='blur('+Math.round(W/45)+'px) brightness(0.6)';
+  x.drawImage(im,(W-w)/2,(H-h)/2,w,h);x.filter='none';const w2=im.width*fit,h2=im.height*fit;x.drawImage(im,(W-w2)/2,(H-h2)/2,w2,h2);}
+ else{const w=im.width*cover,h=im.height*cover;x.drawImage(im,(W-w)*c.ox,(H-h)*c.oy,w,h);}}
 function drawChosen(){sel.innerHTML='';$('selH').style.display=chosen.length?'flex':'none';$('selN').textContent=chosen.length;
- chosen.forEach((c,i)=>{const d=document.createElement('div');d.className='item'+(c.state?' '+c.state:'');
-  d.innerHTML='<img src="'+c.url+'"><button>✕</button>';
-  d.querySelector('button').onclick=()=>{URL.revokeObjectURL(c.url);chosen.splice(i,1);drawChosen();};sel.appendChild(d);});
+ chosen.forEach((c,i)=>{const d=document.createElement('div');d.className='ed'+(c.state?' '+c.state:'');
+  d.innerHTML='<canvas></canvas><button class="x">✕</button><div class="modes"><button data-m="whole">'+T.p_whole+'</button><button data-m="fill">'+T.p_fill+'</button></div>'+(c.mode==='fill'?'<div class="hint">'+T.p_drag+'</div>':'');
+  const cv=d.querySelector('canvas');render(c,cv,640,360);
+  d.querySelector('.x').onclick=()=>{chosen.splice(i,1);drawChosen();};
+  d.querySelectorAll('.modes button').forEach(b=>{if(b.dataset.m===c.mode)b.classList.add('on');b.onclick=()=>{c.mode=b.dataset.m;drawChosen();};});
+  let drag=null;
+  cv.onpointerdown=e=>{if(c.mode!=='fill')return;drag={x:e.clientX,y:e.clientY,ox:c.ox,oy:c.oy};cv.setPointerCapture(e.pointerId);};
+  cv.onpointermove=e=>{if(!drag)return;const r=cv.getBoundingClientRect(),im=c.img,cover=Math.max(r.width/im.width,r.height/im.height);
+   const sx=im.width*cover-r.width,sy=im.height*cover-r.height;
+   if(sx>1)c.ox=Math.min(1,Math.max(0,drag.ox-(e.clientX-drag.x)/sx));if(sy>1)c.oy=Math.min(1,Math.max(0,drag.oy-(e.clientY-drag.y)/sy));render(c,cv,640,360);};
+  cv.onpointerup=cv.onpointercancel=()=>{drag=null;};
+  sel.appendChild(d);});
  go.disabled=!chosen.length;go.textContent=fm(T.p_go,chosen.length,'');}
-$('f').onchange=e=>{for(const f of e.target.files)chosen.push({file:f,url:URL.createObjectURL(f)});e.target.value='';st.textContent='';pb.style.width='0';drawChosen();};
+function loadImg(file){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>ok(im);im.onerror=bad;im.src=u;});}
+$('f').onchange=async e=>{const fs=[...e.target.files];e.target.value='';st.textContent='';pb.style.width='0';
+ for(const f of fs){try{const im=await loadImg(f);chosen.push({img:im,mode:im.height>im.width*0.9?'whole':'fill',ox:.5,oy:.5});}catch(x){}}
+ drawChosen();};
+function finalBlob(c){return new Promise((ok,bad)=>{const cv=document.createElement('canvas');render(c,cv,1920,1080);cv.toBlob(b=>b?ok(b):bad('jpg'),'image/jpeg',0.88);});}
 async function load(){try{const r=await fetch('/list',{cache:'no-store'});const j=await r.json();iv.value=String(j.interval);
  $('tvN').textContent=j.photos.length;g.innerHTML='';
  j.photos.slice().reverse().forEach(n=>{const d=document.createElement('div');d.className='item';
@@ -238,14 +265,9 @@ async function load(){try{const r=await fetch('/list',{cache:'no-store'});const 
   d.querySelector('button').onclick=async()=>{if(!confirm(T.p_del))return;await fetch('/delete?n='+n,{method:'POST'});load();};g.appendChild(d);});
  if(!j.photos.length)g.innerHTML='<p>'+T.p_none+'</p>';}catch(x){st.innerHTML='<span class="err">'+T.p_conn+'</span>';}}
 iv.onchange=()=>fetch('/interval?s='+iv.value,{method:'POST'});
-function shrink(file){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file);const im=new Image();
- im.onload=()=>{const W=1920,H=1080;let s=Math.min(1,Math.max(W/im.width,H/im.height));if(s*im.width>3000)s=3000/im.width;
- const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
- c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):bad('jpg'),'image/jpeg',0.86);};
- im.onerror=()=>bad('img');im.src=u;});}
 go.onclick=async()=>{go.disabled=true;let ok=0,i=0;const n=chosen.length;
  for(const c of chosen){i++;st.textContent=fm(T.p_up,i,n);pb.style.width=((i-1)/n*100)+'%';
-  try{const b=await shrink(c.file);const r=await fetch('/upload',{method:'POST',body:b});if(!r.ok)throw r.status;c.state='ok';ok++;}
+  try{const b=await finalBlob(c);const r=await fetch('/upload',{method:'POST',body:b});if(!r.ok)throw r.status;c.state='ok';ok++;}
   catch(x){c.state='bad';}
   drawChosen();go.disabled=true;}
  pb.style.width='100%';

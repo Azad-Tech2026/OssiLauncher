@@ -42,4 +42,27 @@ object Photos {
             inPreferredConfig = Bitmap.Config.RGB_565
         })
     } catch (_: Throwable) { null }
+
+    /**
+     * Fits the photo to the screen according to Settings → Photos → "Show photos":
+     * 0 auto (portrait = whole photo on a blurred copy, landscape = fill), 1 fill & crop, 2 always whole photo.
+     */
+    fun forScreen(src: Bitmap, W: Int, H: Int): Bitmap {
+        val mode = Prefs.int("photoFit", 0)
+        val portraitish = src.width.toFloat() / src.height < W.toFloat() / H * 0.8f
+        val fit = mode == 2 || (mode == 0 && portraitish)
+        if (!fit) return src
+        val out = Bitmap.createBitmap(W, H, Bitmap.Config.RGB_565)
+        val cv = android.graphics.Canvas(out)
+        val p = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+        fun rect(sc: Float): android.graphics.RectF {
+            val w = src.width * sc; val h = src.height * sc
+            return android.graphics.RectF((W - w) / 2, (H - h) / 2, (W + w) / 2, (H + h) / 2)
+        }
+        val tiny = Bitmap.createScaledBitmap(src, maxOf(1, src.width / 40), maxOf(1, src.height / 40), true)
+        cv.drawBitmap(tiny, null, rect(maxOf(W.toFloat() / src.width, H.toFloat() / src.height)), p)
+        cv.drawColor(0x66000000)
+        cv.drawBitmap(src, null, rect(minOf(W.toFloat() / src.width, H.toFloat() / src.height)), p)
+        return out
+    }
 }
