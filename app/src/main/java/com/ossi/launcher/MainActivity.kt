@@ -178,7 +178,7 @@ class MainActivity : Activity() {
             startActivity(Intent(this, SettingsActivity::class.java))
         })
         // Next to Settings: "Up to date ✓" or, when a new release exists, "New update ⬇" (highlighted).
-        updateChip = Ui.navChip(this, T.s("up_to_date"), getDrawable(R.drawable.ic_check)) { onUpdateClicked() }
+        updateChip = Ui.navChip(this, T.s("up_to_date") + "  " + Updater.installedName(this), getDrawable(R.drawable.ic_check)) { onUpdateClicked() }
         updateIcon = updateChip.getChildAt(0) as ImageView
         updateText = updateChip.getChildAt(1) as TextView
         updateChip.setOnFocusChangeListener { v, has ->
@@ -399,7 +399,8 @@ class MainActivity : Activity() {
     private fun showUpdate(rel: Updater.Release?) {
         pendingUpdate = rel
         if (downloading) return
-        updateText.text = T.s(if (rel != null) "update_new" else "up_to_date")
+        updateText.text = if (rel != null) T.s("update_new") + "  " + rel.name.substringAfterLast(' ')
+                          else T.s("up_to_date") + "  " + Updater.installedName(this)
         updateIcon.setImageResource(if (rel != null) R.drawable.ic_update else R.drawable.ic_check)
         styleUpdateChip(updateChip.hasFocus())
     }
@@ -437,7 +438,7 @@ class MainActivity : Activity() {
                 updateText.text = T.s("update_dl0")
                 Updater.downloadAndInstall(this, rel) { pct ->
                     when {
-                        pct == -2 -> { downloading = false; updateText.text = T.s("update_new") }
+                        pct == -2 -> { downloading = false; updateText.text = T.s("update_new") + "  " + rel.name.substringAfterLast(' ') }
                         pct >= 100 -> {
                             downloading = false; updateText.text = T.s("update_install")
                             prefs.edit().putLong("dlCode", rel.code).apply()
