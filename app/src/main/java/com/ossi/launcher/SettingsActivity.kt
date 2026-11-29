@@ -133,7 +133,6 @@ class SettingsActivity : Activity() {
                     else -> setColor(0x00000000)
                 }
             }
-            v.animate().scaleX(if (focused) 1.04f else 1f).scaleY(if (focused) 1.04f else 1f).setDuration(100).start()
         }
     }
 
@@ -258,22 +257,14 @@ class SettingsActivity : Activity() {
         val (row, value) = rowView(titleKey)
         val refresh = {
             val i = get()
-            value.text = "‹  ${labels[i]}  ›"
-            value.setTextColor(colorOf?.invoke(i) ?: 0xFFFFFFFF.toInt())
+            value.text = labels[i] + "  ›"
+            value.setTextColor(colorOf?.invoke(i) ?: Ui.accent)
         }
         refresh()
-        fun step(d: Int) {
-            set((get() + d + labels.size) % labels.size)
-            if (row.isAttachedToWindow) refresh()
-        }
-        row.setOnClickListener { step(1) }
-        row.setOnKeyListener { _, code, ev ->
-            if (ev.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
-            when (code) {
-                KeyEvent.KEYCODE_DPAD_RIGHT -> { step(if (Prefs.rtl) -1 else 1); true }
-                KeyEvent.KEYCODE_DPAD_LEFT -> { step(if (Prefs.rtl) 1 else -1); true }
-                KeyEvent.KEYCODE_BACK -> { tabViews[current].requestFocus(); true }
-                else -> false
+        row.setOnClickListener {
+            Chooser.show(this, T.s(titleKey), labels, get(), colorOf) { picked ->
+                if (picked != get()) set(picked)
+                if (row.isAttachedToWindow) refresh()
             }
         }
         rows += Row(row, refresh)
@@ -281,7 +272,7 @@ class SettingsActivity : Activity() {
 
     private fun action(titleKey: String, value: () -> String, onOk: () -> Unit) {
         val (row, tv) = rowView(titleKey)
-        val refresh = { tv.text = value() }
+        val refresh = { tv.text = value(); tv.setTextColor(Ui.accent) }
         refresh()
         row.setOnClickListener { onOk(); refresh() }
         rows += Row(row, refresh)

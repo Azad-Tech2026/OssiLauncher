@@ -362,22 +362,19 @@ class MainActivity : Activity() {
     /** ☰ on an app in the dock: remove from dock / uninstall / cancel. */
     private fun appOptions(pkg: String) {
         val label = AppRepo.find(this, pkg)?.label ?: pkg
-        val items = arrayOf(T.s("remove_dock"), T.s("uninstall"), T.s("cancel"))
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(label)
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> {
-                        val list = AppRepo.pinned(this); list.remove(pkg)
-                        AppRepo.savePinned(this, list); lastFocus = 0
-                        buildDock(); restoreFocus()
-                    }
-                    1 -> try {
-                        startActivity(Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:$pkg"))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    } catch (_: Throwable) { Ui.toast(this, T.s("app_cant_open")) }
+        Chooser.show(this, label, listOf(T.s("remove_dock"), T.s("uninstall"), T.s("cancel"))) { which ->
+            when (which) {
+                0 -> {
+                    val list = AppRepo.pinned(this); list.remove(pkg)
+                    AppRepo.savePinned(this, list); lastFocus = 0
+                    buildDock(); restoreFocus()
                 }
-            }.show()
+                1 -> try {
+                    startActivity(Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:$pkg"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (_: Throwable) { Ui.toast(this, T.s("app_cant_open")) }
+            }
+        }
     }
 
     private fun rememberFocus() {

@@ -237,3 +237,61 @@ object Ui {
 
     fun toast(a: Context, s: String) = android.widget.Toast.makeText(a, s, android.widget.Toast.LENGTH_SHORT).show()
 }
+
+/** App-styled pick list (dark card, big rows, remote friendly). OK picks and closes, Back cancels. */
+object Chooser {
+    fun show(
+        act: android.app.Activity, title: String, labels: List<String>, current: Int = -1,
+        colorOf: ((Int) -> Int)? = null, onPick: (Int) -> Unit,
+    ) {
+        val d = android.app.Dialog(act)
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        fun dp(v: Float) = Ui.dp(act, v)
+        val card = LinearLayout(act).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                cornerRadius = dp(24f).toFloat(); setColor(0xFF151B30.toInt()); setStroke(dp(1f), 0x33FFFFFF)
+            }
+            setPadding(dp(22f), dp(20f), dp(22f), dp(16f))
+        }
+        Ui.direction(card)
+        card.addView(Ui.text(act, title, 20f, bold = true).apply { setPadding(dp(6f), 0, dp(6f), dp(14f)) })
+        val list = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4f), dp(4f), dp(4f), dp(4f)) }
+        val rows = labels.mapIndexed { i, label ->
+            val row = LinearLayout(act).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16f), dp(12f), dp(16f), dp(12f))
+                isFocusable = true; isClickable = true
+            }
+            val dot = TextView(act).apply {
+                text = if (i == current) "●" else "○"
+                textSize = 18f
+                setTextColor(if (i == current) Ui.accent else 0x88FFFFFF.toInt())
+            }
+            row.addView(dot, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(14f) })
+            row.addView(Ui.text(act, label, 17f, bold = i == current, color = colorOf?.invoke(i) ?: Color.WHITE),
+                LinearLayout.LayoutParams(0, -2, 1f))
+            fun bg(f: Boolean) = GradientDrawable().apply {
+                cornerRadius = dp(14f).toFloat()
+                setColor(if (f) 0x2EFFFFFF else 0x00000000)
+                if (f) setStroke(dp(2f), Ui.accent)
+            }
+            row.background = bg(false)
+            row.setOnFocusChangeListener { v, has -> v.background = bg(has) }
+            row.setOnClickListener { d.dismiss(); onPick(i) }
+            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4f) })
+            row
+        }
+        val scroll = android.widget.ScrollView(act).apply { isVerticalScrollBarEnabled = false; addView(list) }
+        card.addView(scroll, LinearLayout.LayoutParams(-1, -2))
+        d.setContentView(card)
+        d.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            setLayout(dp(440f), android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+            setDimAmount(0.6f)
+        }
+        d.setOnShowListener { (rows.getOrNull(current) ?: rows.firstOrNull())?.requestFocus() }
+        d.show()
+    }
+}
