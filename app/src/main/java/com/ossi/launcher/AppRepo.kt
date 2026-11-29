@@ -1,0 +1,99 @@
+package com.ossi.launcher
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
+import android.provider.Settings
+import android.widget.Toast
+
+data class AppEntry(val pkg: String, val label: String, val banner: Drawable?, val icon: Drawable?)
+
+/** Installed apps, cached in memory so returning to the home screen is instant. */
+object AppRepo {
+    private var cache: List<AppEntry>? = null
+    private const val PREFS = "ossi"
+    private const val KEY_PINNED = "pinned"
+
+    @Synchronized
+    fun invalidate() { cache = null }
+
+    @Synchronized
+    fun all(ctx: Context): List<AppEntry> {
+        cache?.let { return it }
+        val pm = ctx.packageManager
+        val own = ctx.packageName
+        val map = LinkedHashMap<String, AppEntry>()
+        // Leanback (TV) entries first: they carry proper TV banners.
+        for (cat in listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)) {
+            val q = Intent(Intent.ACTION_MAIN).addCategory(cat)
+            for (ri in pm.queryIntentActivities(q, 0)) {
+                val ai = ri.activityInfo ?: continue
+                if (ai.packageName == own || map.containsKey(ai.packageName)) continue
+                val banner = try { ai.loadBanner(pm) ?: ai.applicationInfo.loadBanner(pm) } catch (_: Throwable) { null }
+                val icon = try { ai.loadIcon(pm) } catch (_: Throwable) { null }
+                val label = ri.loadLabel(pm)?.toString() ?: ai.packageName
+                map[ai.packageName] = AppEntry(ai.packageName, label, banner, icon)
+            }
+        }
+        val list = map.values.sortedBy { it.label.lowercase() }
+        cache = list
+        return list
+    }
+
+    fun find(ctx: Context, pkg: String): AppEntry? = all(ctx).firstOrNull { it.pkg == pkg }
+
+    fun launch(ctx: Context, pkg: String) {
+        val pm = ctx.packageManager
+        val i = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
+        if (i == null) {
+            Toast.makeText(ctx, "التطبيق غير موجود", Toast.LENGTH_SHORT).show()
+            return
+        }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        try { ctx.startActivity(i) } catch (_: Throwable) {
+            Toast.makeText(ctx, "ما قدرت افتح التطبيق", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openSystemSettings(ctx: Context) {
+        try {
+            ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Throwable) {
+            Toast.makeText(ctx, "ما قدرت افتح الإعدادات", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // ---------- pinned apps on the home row ----------
+
+    fun pinned(ctx: Context): MutableList<String> {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val raw = p.getString(KEY_PINNED, null)
+        if (raw != null) return raw.split('|').filter { it.isNotBlank() }.toMutableList()
+        // First start: Ossi TV + YouTube if installed.
+        val apps = all(ctx)
+        val defaults = mutableListOf<String>()
+        apps.firstOrNull { it.label.contains("ossi", true) || it.pkg.contains("ossi", true) }?.let { defaults += it.pkg }
+        apps.firstOrNull { it.pkg.contains("youtube", true) || it.label.contains("youtube", true) }?.let { defaults += it.pkg }
+        savePinned(ctx, defaults)
+        return defaults
+    }
+
+    fun savePinned(ctx: Context, list: List<String>) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_PINNED, list.joinToString("|")).apply()
+        version++
+    }
+
+    fun isPinned(ctx: Context, pkg: String) = pinned(ctx).contains(pkg)
+
+    fun togglePin(ctx: Context, pkg: String): Boolean {
+        val l = pinned(ctx)
+        val nowPinned = if (l.remove(pkg)) false else { l.add(pkg); true }
+        savePinned(ctx, l)
+        return nowPinned
+    }
+
+    /** Bumped whenever the pinned list changes so the home screen knows to rebuild. */
+    @Volatile var version = 0
+}

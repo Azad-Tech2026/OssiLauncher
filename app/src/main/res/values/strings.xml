@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ossi Launcher</string>
+    <string name="home_service_label">Ossi Launcher – زر الرئيسية</string>
+    <string name="home_service_desc">يفتح Ossi Launcher بدل شاشة أمازون عند الضغط على زر Home.</string>
+</resources>
