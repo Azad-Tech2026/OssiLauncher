@@ -1,5 +1,7 @@
 package com.ossi.launcher
 
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.BroadcastReceiver
@@ -15,28 +17,29 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
 
     private lateinit var root: FrameLayout
-    private lateinit var bgBack: ImageView
-    private lateinit var bgFront: ImageView
-    private lateinit var clock: TextView
-    private lateinit var date: TextView
-    private lateinit var greeting: TextView
-    private lateinit var heroBtn: TextView
+    private lateinit var bgA: ImageView     // bottom photo layer
+    private lateinit var bgB: ImageView     // top photo layer (fades in/out)
+    private var clock: TextView? = null
+    private var date: TextView? = null
+    private var bigClock: TextView? = null
+    private var bigDate: TextView? = null
+    private var greeting: TextView? = null
+    private var heroBtn: TextView? = null
     private lateinit var dots: LinearLayout
     private lateinit var dock: LinearLayout
     private lateinit var updateChip: LinearLayout
@@ -45,23 +48,25 @@ class MainActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
     private var photos: List<File> = emptyList()
-    private var photoIndex = 0
-    private var shownIndex = 0
+    private var photoIndex = -1
     private var builtVersion = -1
+    private var settingsVersion = -1
     private var lastFocus = 0
     private var pendingUpdate: Updater.Release? = null
     private var downloading = false
 
-    private val locale: Locale = Locale.forLanguageTag("ar-SY-u-nu-latn")
-    private val timeFmt = SimpleDateFormat("HH:mm", locale)
-    private val dateFmt = SimpleDateFormat("EEEE، d MMMM", locale)
+    private lateinit var timeFmt: SimpleDateFormat
+    private lateinit var dateFmt: SimpleDateFormat
 
     private val tick = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = updateClock()
     }
+    private val secondTick = object : Runnable {
+        override fun run() { updateClock(); main.postDelayed(this, 1000L - System.currentTimeMillis() % 1000L) }
+    }
     private val pkgChanged = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            AppRepo.invalidate(); builtVersion = -1
+            AppRepo.invalidate(); AppRepo.version++
             if (hasWindowFocus()) buildDock()
         }
     }
@@ -76,38 +81,30 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        root = FrameLayout(this).apply { layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        Prefs.init(this)
+        settingsVersion = Prefs.version
+        val loc = T.locale()
+        val sec = if (Prefs.clockSeconds) ":ss" else ""
+        timeFmt = SimpleDateFormat(if (Prefs.clock24) "HH:mm$sec" else "h:mm$sec a", loc)
+        dateFmt = SimpleDateFormat(if (Prefs.lang == "ar") "EEEE، d MMMM" else if (Prefs.lang == "de") "EEEE, d. MMMM" else "EEEE, d MMMM", loc)
 
-        // Default background (no photos yet): night gradient.
-        root.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0xFF141A3A.toInt(), 0xFF3B2A5A.toInt(), 0xFF0A0D1F.toInt()))
-        bgBack = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        bgFront = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
-        root.addView(bgBack, FrameLayout.LayoutParams(-1, -1))
-        root.addView(bgFront, FrameLayout.LayoutParams(-1, -1))
-
-        // Shading: dark on the text side (right), bottom (dock) and top (bar).
-        root.addView(View(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.RIGHT_LEFT,
-                intArrayOf(0xE6070B18.toInt(), 0x99070B18.toInt(), 0x00000000, 0x00000000))
-        }, FrameLayout.LayoutParams(-1, -1))
-        root.addView(View(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                intArrayOf(0xF0070B18.toInt(), 0x80070B18.toInt(), 0x00000000, 0x00000000, 0x00000000))
-        }, FrameLayout.LayoutParams(-1, -1))
-        root.addView(View(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0xAA070B18.toInt(), 0x00000000))
-        }, FrameLayout.LayoutParams(-1, dp(110f), Gravity.TOP))
+        root = FrameLayout(this)
+        Ui.direction(root)
+        root.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, Prefs.background)
+        bgA = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        bgB = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
+        root.addView(bgA, FrameLayout.LayoutParams(-1, -1))
+        root.addView(bgB, FrameLayout.LayoutParams(-1, -1))
+        addShading()
 
         root.addView(buildTopBar(), FrameLayout.LayoutParams(-1, dp(58f), Gravity.TOP))
-        root.addView(buildHero(), FrameLayout.LayoutParams(dp(460f), -2, Gravity.TOP or Gravity.START).apply {
-            topMargin = dp(120f); marginStart = dp(46f)
+        root.addView(buildHero(), FrameLayout.LayoutParams(dp(520f), -2, Gravity.TOP or Gravity.START).apply {
+            topMargin = dp(if (Prefs.bigClock) 100f else 120f); marginStart = dp(46f)
         })
 
         dots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         root.addView(dots, FrameLayout.LayoutParams(-2, dp(10f), Gravity.BOTTOM or Gravity.END).apply {
-            marginEnd = dp(40f); bottomMargin = dp(150f)
+            marginEnd = dp(40f); bottomMargin = dp(150f * Prefs.iconScale)
         })
 
         val scroller = HorizontalScrollView(this).apply {
@@ -119,7 +116,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
             clipChildren = false; clipToPadding = false
-            setPadding(dp(30f), dp(14f), dp(30f), dp(6f))
+            setPadding(dp(30f), dp(16f), dp(30f), dp(6f))
         }
         scroller.addView(dock, FrameLayout.LayoutParams(-1, -2))
         root.addView(scroller, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(20f) })
@@ -130,9 +127,25 @@ class MainActivity : Activity() {
         registerReceiver(pkgChanged, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
             addAction(Intent.ACTION_PACKAGE_CHANGED)
             addDataScheme("package")
         })
+    }
+
+    /** Optional soft shading behind text/dock; off by default (setting "Dimming"). */
+    private fun addShading() {
+        val a = Prefs.int("dim", 0)
+        if (a == 0) return
+        val k = if (a == 1) 0x70 else 0xB0
+        val c = (k shl 24) or 0x070B18
+        val side = if (Prefs.rtl) GradientDrawable.Orientation.RIGHT_LEFT else GradientDrawable.Orientation.LEFT_RIGHT
+        root.addView(View(this).apply {
+            background = GradientDrawable(side, intArrayOf(c, 0x00000000, 0x00000000))
+        }, FrameLayout.LayoutParams(-1, -1))
+        root.addView(View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(c, 0x00000000))
+        }, FrameLayout.LayoutParams(-1, dp(220f), Gravity.BOTTOM))
     }
 
     private fun buildTopBar(): LinearLayout {
@@ -141,59 +154,77 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(34f), 0, dp(34f), 0)
         }
-        val logo = Ui.text(this, "Ossi", 24f, bold = true, color = Ui.CYAN).apply {
+        val logo = Ui.text(this, "Ossi", 24f, bold = true, color = Ui.accent).apply {
             setShadowLayer(14f, 0f, 0f, Ui.MAGENTA)
             textDirection = View.TEXT_DIRECTION_LTR
         }
         bar.addView(logo, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(34f) })
-        bar.addView(Ui.navChip(this, "تطبيقاتي", getDrawable(R.drawable.ic_apps)) {
+        bar.addView(Ui.navChip(this, T.s("my_apps"), getDrawable(R.drawable.ic_apps)) {
             startActivity(Intent(this, AllAppsActivity::class.java))
         })
-        bar.addView(Ui.navChip(this, "صوري", getDrawable(R.drawable.ic_photo)) {
+        bar.addView(Ui.navChip(this, T.s("photos"), getDrawable(R.drawable.ic_photo)) {
             startActivity(Intent(this, PhotosActivity::class.java))
         })
-        bar.addView(Ui.navChip(this, "واي فاي", getDrawable(R.drawable.ic_wifi)) {
+        bar.addView(Ui.navChip(this, T.s("wifi"), getDrawable(R.drawable.ic_wifi)) {
             openSettings(Settings.ACTION_WIFI_SETTINGS)
         })
-        bar.addView(Ui.navChip(this, "الإعدادات", getDrawable(R.drawable.ic_settings)) {
-            openSettings(Settings.ACTION_SETTINGS)
+        bar.addView(Ui.navChip(this, T.s("settings"), getDrawable(R.drawable.ic_settings)) {
+            startActivity(Intent(this, SettingsActivity::class.java))
         })
-        updateChip = Ui.navChip(this, "تحديث جديد", getDrawable(R.drawable.ic_update)) { onUpdateClicked() }.apply {
-            background = GradientDrawable().apply { cornerRadius = dp(18f).toFloat(); setColor(Ui.CYAN) }
+        updateChip = Ui.navChip(this, T.s("update_new"), getDrawable(R.drawable.ic_update)) { onUpdateClicked() }.apply {
+            background = GradientDrawable().apply { cornerRadius = dp(18f).toFloat(); setColor(Ui.accent) }
             visibility = View.GONE
             setOnFocusChangeListener { v, has ->
                 v.animate().scaleX(if (has) 1.08f else 1f).scaleY(if (has) 1.08f else 1f).setDuration(110).start()
                 (v.background as? GradientDrawable)?.setStroke(if (has) dp(2f) else 0, 0xFFFFFFFF.toInt())
             }
         }
+        (updateChip.getChildAt(0) as ImageView).imageTintList = android.content.res.ColorStateList.valueOf(0xFF0B1020.toInt())
         updateText = updateChip.getChildAt(1) as TextView
         updateText.setTextColor(0xFF0B1020.toInt()); updateText.setShadowLayer(0f, 0f, 0f, 0)
-        updateText.paint.isFakeBoldText = true
+        updateText.typeface = Fonts.get(true)
         bar.addView(updateChip)
 
         bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
 
-        val clockCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-        clock = Ui.text(this, "", 28f).apply { typeface = android.graphics.Typeface.create("sans-serif-light", 0) }
-        date = Ui.text(this, "", 11.5f, color = 0xC0FFFFFF.toInt())
-        clockCol.addView(clock); clockCol.addView(date)
-        bar.addView(clockCol)
+        if (!Prefs.bigClock) {
+            val clockCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+            clock = Ui.text(this, "", 28f * Prefs.clockScale).apply { typeface = Fonts.light() }
+            clockCol.addView(clock)
+            if (Prefs.showDate) {
+                date = Ui.text(this, "", 11.5f, color = 0xE0FFFFFF.toInt())
+                clockCol.addView(date)
+            }
+            bar.addView(clockCol)
+        }
         return bar
     }
 
     private fun buildHero(): LinearLayout {
         val hero = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        hero.addView(Ui.text(this, "OSSI LAUNCHER", 12f, color = 0xB3FFFFFF.toInt()).apply { letterSpacing = 0.18f })
-        greeting = Ui.text(this, "", 44f, bold = true)
-        hero.addView(greeting, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6f); bottomMargin = dp(8f) })
-        hero.addView(Ui.text(this, "صورك وتطبيقاتك المفضّلة بمكان واحد.", 16f, color = 0xC8FFFFFF.toInt()))
-        heroBtn = Ui.heroButton(this, "▶  افتح Ossi TV") { openMainApp() }
-        hero.addView(heroBtn, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(22f) })
+        if (Prefs.bigClock) {
+            bigClock = Ui.text(this, "", 92f * Prefs.clockScale).apply { typeface = Fonts.light(); includeFontPadding = false }
+            hero.addView(bigClock)
+            if (Prefs.showDate) {
+                bigDate = Ui.text(this, "", 22f, color = 0xF0FFFFFF.toInt())
+                hero.addView(bigDate, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(10f) })
+            }
+        }
+        if (Prefs.showGreeting) {
+            greeting = Ui.text(this, "", if (Prefs.bigClock) 26f else 44f, bold = true)
+            hero.addView(greeting, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(8f) })
+            if (!Prefs.bigClock) hero.addView(Ui.text(this, T.s("tagline"), 16f, color = 0xF0FFFFFF.toInt()))
+        }
+        if (Prefs.showHeroButton) {
+            heroBtn = Ui.heroButton(this, T.f("open_app", "Ossi TV")) { openMainApp() }
+            hero.addView(heroBtn, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(22f) })
+        }
         return hero
     }
 
     override fun onResume() {
         super.onResume()
+        if (Prefs.version != settingsVersion) { recreate(); return }
         Ui.hideSystemUi(root)
         registerReceiver(tick, IntentFilter().apply {
             addAction(Intent.ACTION_TIME_TICK)
@@ -201,6 +232,8 @@ class MainActivity : Activity() {
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         })
         updateClock()
+        if (Prefs.clockSeconds) main.post(secondTick)
+        AppRepo.refreshIfChanged(this)
         if (builtVersion != AppRepo.version) buildDock()
         restoreFocus()
         startSlideshow()
@@ -211,6 +244,7 @@ class MainActivity : Activity() {
         super.onPause()
         try { unregisterReceiver(tick) } catch (_: Throwable) {}
         main.removeCallbacks(nextPhoto)
+        main.removeCallbacks(secondTick)
         rememberFocus()
     }
 
@@ -241,10 +275,16 @@ class MainActivity : Activity() {
 
     private fun updateClock() {
         val now = Date()
-        clock.text = timeFmt.format(now)
-        date.text = dateFmt.format(now)
-        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        greeting.text = if (h in 5..11) "صباح الخير" else "مساء الخير"
+        val t = timeFmt.format(now)
+        val d = dateFmt.format(now)
+        clock?.text = t; date?.text = d
+        bigClock?.text = t; bigDate?.text = d
+        greeting?.let {
+            val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            val g = T.s(when (h) { in 5..11 -> "morning"; in 12..17 -> "afternoon"; else -> "evening" })
+            val name = Prefs.userName
+            it.text = if (name.isBlank()) g else "$g، $name".let { s -> if (Prefs.rtl) s else s.replace("،", ",") }
+        }
     }
 
     // ---------------- main app + dock ----------------
@@ -257,7 +297,7 @@ class MainActivity : Activity() {
 
     private fun openMainApp() {
         val pkg = mainAppPkg()
-        if (pkg == null) Toast.makeText(this, "Ossi TV مو منزّل", Toast.LENGTH_SHORT).show()
+        if (pkg == null) Ui.toast(this, T.f("not_installed", "Ossi TV"))
         else AppRepo.launch(this, pkg)
     }
 
@@ -269,10 +309,10 @@ class MainActivity : Activity() {
                 onClick = { AppRepo.launch(this, pkg) },
                 onMenu = { pinnedMenu(pkg) }))
         }
-        dock.addView(Ui.dockItem(this, "إضافة تطبيق", getDrawable(R.drawable.ic_add),
-            onClick = { startActivity(Intent(this, AllAppsActivity::class.java)) }))
+        dock.addView(Ui.dockItem(this, T.s("add_app"), getDrawable(R.drawable.ic_add), tintIcon = true,
+            onClick = { startActivity(Intent(this, AllAppsActivity::class.java).putExtra(AllAppsActivity.EXTRA_PICK, true)) }))
         val mainApp = mainAppPkg()?.let { AppRepo.find(this, it) }
-        heroBtn.text = "▶  افتح " + (mainApp?.label ?: "Ossi TV")
+        heroBtn?.text = T.f("open_app", mainApp?.label ?: "Ossi TV")
         builtVersion = AppRepo.version
     }
 
@@ -280,7 +320,7 @@ class MainActivity : Activity() {
         val list = AppRepo.pinned(this)
         val idx = list.indexOf(pkg)
         if (idx < 0) return
-        val items = arrayOf("تقديم", "تأخير", "إزالة من الرئيسية")
+        val items = arrayOf(T.s("move_fwd"), T.s("move_back"), T.s("remove_home"))
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(AppRepo.find(this, pkg)?.label ?: pkg)
             .setItems(items) { _, which ->
@@ -312,7 +352,7 @@ class MainActivity : Activity() {
         pendingUpdate = rel
         if (downloading) return
         updateChip.visibility = if (rel != null) View.VISIBLE else View.GONE
-        updateText.text = "تحديث جديد"
+        updateText.text = T.s("update_new")
     }
 
     private fun onUpdateClicked() {
@@ -323,23 +363,23 @@ class MainActivity : Activity() {
             Updater.install(this); return
         }
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("تحديث Ossi Launcher")
-            .setMessage("في نسخة جديدة: ${rel.name}\nالنسخة الحالية: ${Updater.installedName(this)}\n\nبدك تنزّلها وتثبّتها هلق؟")
-            .setPositiveButton("تحديث") { _, _ ->
+            .setTitle(T.s("update_title"))
+            .setMessage(T.f("update_msg", rel.name, Updater.installedName(this)))
+            .setPositiveButton(T.s("update_yes")) { _, _ ->
                 downloading = true
-                updateText.text = "عم ينزل…"
+                updateText.text = T.s("update_dl0")
                 Updater.downloadAndInstall(this, rel) { pct ->
                     when {
-                        pct == -2 -> { downloading = false; updateText.text = "تحديث جديد" }
+                        pct == -2 -> { downloading = false; updateText.text = T.s("update_new") }
                         pct >= 100 -> {
-                            downloading = false; updateText.text = "ثبّت التحديث"
+                            downloading = false; updateText.text = T.s("update_install")
                             prefs.edit().putLong("dlCode", rel.code).apply()
                         }
-                        pct >= 0 -> updateText.text = "عم ينزل $pct%"
+                        pct >= 0 -> updateText.text = T.f("update_dl", pct)
                     }
                 }
             }
-            .setNegativeButton("بعدين", null)
+            .setNegativeButton(T.s("later"), null)
             .show()
     }
 
@@ -352,11 +392,10 @@ class MainActivity : Activity() {
         photos = newList
         buildDots()
         if (photos.isEmpty()) {
-            bgBack.setImageDrawable(null); bgFront.setImageDrawable(null)
+            bgA.setImageDrawable(null); bgB.setImageDrawable(null); bgB.alpha = 0f
             return
         }
-        if (changed || bgBack.drawable == null) {
-            photoIndex = photoIndex.coerceIn(0, photos.size - 1)
+        if (changed || (bgA.drawable == null && bgB.drawable == null)) {
             nextPhoto.run()
         } else {
             main.postDelayed(nextPhoto, Photos.intervalSec(this) * 1000L)
@@ -365,8 +404,8 @@ class MainActivity : Activity() {
 
     private fun buildDots() {
         dots.removeAllViews()
-        if (photos.size < 2) return
-        repeat(minOf(photos.size, 12)) {
+        if (photos.size < 2 || photos.size > 12) return
+        repeat(photos.size) {
             dots.addView(View(this), LinearLayout.LayoutParams(dp(6f), dp(6f)).apply { marginStart = dp(6f) })
         }
         markDot()
@@ -374,41 +413,65 @@ class MainActivity : Activity() {
 
     private fun markDot() {
         val n = dots.childCount
-        if (n == 0) return
-        val on = shownIndex % n
+        if (n == 0 || photoIndex < 0) return
         for (i in 0 until n) {
             val v = dots.getChildAt(i)
-            val active = i == on
+            val active = i == photoIndex % n
             v.layoutParams = (v.layoutParams as LinearLayout.LayoutParams).apply { width = dp(if (active) 16f else 6f) }
             v.background = GradientDrawable().apply {
                 cornerRadius = dp(3f).toFloat()
-                setColor(if (active) 0xFFFFFFFF.toInt() else 0x55FFFFFF)
+                setColor(if (active) 0xFFFFFFFF.toInt() else 0x66FFFFFF)
             }
         }
     }
 
     private fun showNextPhoto() {
         if (photos.isEmpty()) return
-        val idx = photoIndex % photos.size
+        val n = photos.size
+        val idx = if (Prefs.photoRandom && n > 2) {
+            var r: Int
+            do { r = (0 until n).random() } while (r == photoIndex)
+            r
+        } else (photoIndex + 1).mod(n)
         val file = photos[idx]
-        photoIndex = (photoIndex + 1) % photos.size
         val w = resources.displayMetrics.widthPixels
         val h = resources.displayMetrics.heightPixels
         io.execute {
             val bmp: Bitmap = Photos.decode(file, w, h) ?: return@execute
-            main.post { shownIndex = idx; markDot(); crossfade(bmp) }
+            main.post { photoIndex = idx; markDot(); crossfade(bmp) }
         }
     }
 
+    /**
+     * Two layers: A (bottom) and B (top). If B is showing, put the new photo on A and fade B out;
+     * otherwise put it on B and fade B in. No z-order changes, no flicker.
+     */
     private fun crossfade(bmp: Bitmap) {
         if (isFinishing) return
-        bgFront.animate().cancel()
-        bgFront.setImageBitmap(bmp)
-        bgFront.alpha = 0f
-        bgFront.animate().alpha(1f).setDuration(1200).withEndAction {
-            bgBack.setImageBitmap(bmp)
-            bgFront.alpha = 0f
-            bgFront.setImageDrawable(null)
-        }.start()
+        bgB.animate().cancel()
+        val showOnB = bgB.alpha < 0.5f
+        val target = if (showOnB) bgB else bgA
+        target.setImageBitmap(bmp)
+        startZoom(target)
+        if (showOnB) {
+            bgB.alpha = 0f
+            bgB.animate().alpha(1f).setDuration(1200).start()
+        } else {
+            bgB.animate().alpha(0f).setDuration(1200).start()
+        }
+    }
+
+    private fun startZoom(v: ImageView) {
+        (v.tag as? ObjectAnimator)?.cancel()
+        v.scaleX = 1f; v.scaleY = 1f
+        if (!Prefs.photoZoom) return
+        val dur = Photos.intervalSec(this) * 1000L + 2500L
+        val a = ObjectAnimator.ofPropertyValuesHolder(v,
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.08f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.08f))
+        a.setDuration(dur)
+        a.interpolator = LinearInterpolator()
+        v.tag = a
+        a.start()
     }
 }

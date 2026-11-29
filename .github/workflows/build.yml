@@ -30,6 +30,19 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      # Arabic fonts for the "Font" setting (Google Fonts, SIL Open Font License). Build continues if a download fails.
+      - name: Fonts
+        run: |
+          mkdir -p app/src/main/assets/fonts
+          cd app/src/main/assets/fonts
+          base=https://raw.githubusercontent.com/google/fonts/main/ofl
+          for f in tajawal/Tajawal-Regular.ttf tajawal/Tajawal-Bold.ttf tajawal/Tajawal-Light.ttf \
+                   almarai/Almarai-Regular.ttf almarai/Almarai-Bold.ttf \
+                   amiri/Amiri-Regular.ttf amiri/Amiri-Bold.ttf; do
+            curl -fsSL "$base/$f" -o "$(basename $f)" || echo "skip $f"
+          done
+          ls -la
+
       - name: Build release APK
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 

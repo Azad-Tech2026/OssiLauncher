@@ -76,7 +76,7 @@ class PhotoServer(private val ctx: Context, private val onChange: () -> Unit) {
                 val query = parseQuery(target.substringAfter('?', ""))
 
                 when {
-                    method == "GET" && path == "/" -> send(out, 200, "text/html; charset=utf-8", PAGE.toByteArray())
+                    method == "GET" && path == "/" -> send(out, 200, "text/html; charset=utf-8", page().toByteArray())
                     method == "GET" && path == "/list" -> send(out, 200, "application/json", listJson().toByteArray())
                     method == "GET" && path == "/img" -> {
                         val n = Photos.safeName(query["n"])
@@ -144,14 +144,19 @@ class PhotoServer(private val ctx: Context, private val onChange: () -> Unit) {
         out.flush()
     }
 
+    private fun page(): String = PAGE
+        .replace("__LANG__", Prefs.lang)
+        .replace("__DIR__", if (Prefs.rtl) "rtl" else "ltr")
+        .replace("__T__", T.pageJson())
+
     companion object {
         const val PORT = 8765
         private const val MAX_UPLOAD = 20 * 1024 * 1024
 
         private val PAGE = """
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<!doctype html><html lang="__LANG__" dir="__DIR__"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ossi Launcher – الصور</title>
+<title>Ossi Launcher</title>
 <style>
 body{margin:0;font-family:system-ui,sans-serif;background:#0b1020;color:#fff}
 header{padding:20px 16px;background:linear-gradient(135deg,#00e5ff33,#ff2bd633)}
@@ -165,23 +170,26 @@ select{flex:1;padding:12px;border-radius:10px;background:#1a1d26;color:#fff;bord
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .item{position:relative;border-radius:10px;overflow:hidden;aspect-ratio:16/9;background:#1a1d26}
 .item img{width:100%;height:100%;object-fit:cover}
-.item button{position:absolute;top:6px;left:6px;border:0;border-radius:50%;width:32px;height:32px;background:#000a;color:#fff;font-size:18px}
+.item button{position:absolute;top:6px;inset-inline-end:6px;border:0;border-radius:50%;width:32px;height:32px;background:#000a;color:#fff;font-size:18px}
 </style></head><body>
-<header><h1>صور الشاشة الرئيسية</h1><p>الصور بتتصغّر على الموبايل قبل الرفع، لهيك الرفع سريع.</p></header>
+<header><h1 id="t1"></h1><p id="t2"></p></header>
 <div class="box">
-<label class="btn">➕ اختار صور<input id="f" type="file" accept="image/*" multiple></label>
+<label class="btn"><span id="t3"></span><input id="f" type="file" accept="image/*" multiple></label>
 <div id="status"></div>
-<div class="row"><span>تبديل الصورة كل</span>
-<select id="iv"><option value="10">10 ثواني</option><option value="20">20 ثانية</option><option value="30">30 ثانية</option><option value="60">دقيقة</option><option value="300">5 دقائق</option></select></div>
+<div class="row"><span id="t4"></span><select id="iv"></select></div>
 <div class="grid" id="g"></div>
 </div>
 <script>
+const T=__T__;const fm=(s,a,b)=>s.replace('%1',a).replace('%2',b);
+document.getElementById('t1').textContent=T.p_title;document.getElementById('t2').textContent=T.p_sub;
+document.getElementById('t3').textContent=T.p_pick;document.getElementById('t4').textContent=T.p_every;
 const st=document.getElementById('status'),g=document.getElementById('g'),iv=document.getElementById('iv');
+[10,20,30,60,300].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v<60?T.sec.replace('%d',v):T.min.replace('%d',v/60);iv.appendChild(o);});
 async function load(){const r=await fetch('/list');const j=await r.json();iv.value=String(j.interval);
 g.innerHTML='';j.photos.slice().reverse().forEach(n=>{const d=document.createElement('div');d.className='item';
 d.innerHTML='<img loading="lazy" src="/img?n='+n+'"><button>✕</button>';
-d.querySelector('button').onclick=async()=>{if(!confirm('حذف الصورة؟'))return;await fetch('/delete?n='+n,{method:'POST'});load();};g.appendChild(d);});
-if(!j.photos.length)g.innerHTML='<p>ما في صور لسا.</p>';}
+d.querySelector('button').onclick=async()=>{if(!confirm(T.p_del))return;await fetch('/delete?n='+n,{method:'POST'});load();};g.appendChild(d);});
+if(!j.photos.length)g.innerHTML='<p>'+T.p_none+'</p>';}
 iv.onchange=()=>fetch('/interval?s='+iv.value,{method:'POST'});
 function shrink(file){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file);const im=new Image();
 im.onload=()=>{const W=1920,H=1080;let s=Math.min(1,Math.max(W/im.width,H/im.height));if(s*im.width>3000)s=3000/im.width;
@@ -189,9 +197,9 @@ const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height
 c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):bad(),'image/jpeg',0.86);};
 im.onerror=bad;im.src=u;});}
 document.getElementById('f').onchange=async e=>{const fs=[...e.target.files];let i=0;
-for(const f of fs){i++;st.textContent='عم ارفع '+i+' من '+fs.length+' …';
-try{const b=await shrink(f);const r=await fetch('/upload',{method:'POST',body:b});if(!r.ok)throw 0;}catch(x){st.textContent='صار خطأ بالصورة '+i;}}
-st.textContent='✔ خلصت ('+fs.length+')';e.target.value='';load();};
+for(const f of fs){i++;st.textContent=fm(T.p_up,i,fs.length);
+try{const b=await shrink(f);const r=await fetch('/upload',{method:'POST',body:b});if(!r.ok)throw 0;}catch(x){st.textContent=fm(T.p_err,i,'');}}
+st.textContent=fm(T.p_done,fs.length,'');e.target.value='';load();};
 load();
 </script></body></html>
 """

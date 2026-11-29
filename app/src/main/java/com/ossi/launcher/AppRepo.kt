@@ -18,6 +18,23 @@ object AppRepo {
     @Synchronized
     fun invalidate() { cache = null }
 
+    private var seq = -1
+
+    /**
+     * Cheap check whether any app was installed, updated or removed since we last looked
+     * (works even if the launcher missed the broadcast). Returns true if the list was reset.
+     */
+    fun refreshIfChanged(ctx: Context): Boolean {
+        val pm = ctx.packageManager
+        if (android.os.Build.VERSION.SDK_INT < 26) { invalidate(); version++; return true }
+        return try {
+            val changed = pm.getChangedPackages(maxOf(seq, 0))
+            if (seq < 0) { seq = changed?.sequenceNumber ?: 0; false }
+            else if (changed != null) { seq = changed.sequenceNumber; invalidate(); version++; true }
+            else false
+        } catch (_: Throwable) { false }
+    }
+
     @Synchronized
     fun all(ctx: Context): List<AppEntry> {
         cache?.let { return it }
@@ -47,12 +64,12 @@ object AppRepo {
         val pm = ctx.packageManager
         val i = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
         if (i == null) {
-            Toast.makeText(ctx, "التطبيق غير موجود", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, T.s("app_missing"), Toast.LENGTH_SHORT).show()
             return
         }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         try { ctx.startActivity(i) } catch (_: Throwable) {
-            Toast.makeText(ctx, "ما قدرت افتح التطبيق", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, T.s("app_cant_open"), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -60,7 +77,7 @@ object AppRepo {
         try {
             ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Throwable) {
-            Toast.makeText(ctx, "ما قدرت افتح الإعدادات", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, T.s("settings_cant"), Toast.LENGTH_SHORT).show()
         }
     }
 

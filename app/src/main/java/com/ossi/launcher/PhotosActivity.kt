@@ -16,29 +16,30 @@ class PhotosActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Prefs.init(this)
         val ctx = this
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
             setBackgroundColor(0xFF0B1020.toInt())
         }
         val ip = localIp()
-        page.addView(Ui.text(this, "صور الشاشة الرئيسية", 34f, bold = true).apply { gravity = Gravity.CENTER })
-        page.addView(Ui.text(this, "افتح هالعنوان بمتصفح الموبايل (لازم يكون على نفس الواي فاي):", 20f,
+        page.addView(Ui.text(this, T.s("photos_title"), 34f, bold = true).apply { gravity = Gravity.CENTER })
+        page.addView(Ui.text(this, T.s("photos_open"), 20f,
             color = 0xCCFFFFFF.toInt()).apply {
             gravity = Gravity.CENTER; setPadding(0, Ui.dp(ctx, 24f), 0, Ui.dp(ctx, 12f))
         })
-        val url = if (ip != null) "http://$ip:${PhotoServer.PORT}" else "ما في اتصال واي فاي"
-        page.addView(Ui.text(this, url, 44f, bold = true, color = Ui.CYAN).apply {
+        val url = if (ip != null) "http://$ip:${PhotoServer.PORT}" else T.s("no_wifi")
+        page.addView(Ui.text(this, url, 44f, bold = true, color = Ui.accent).apply {
             gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_LTR; textDirection = View.TEXT_DIRECTION_LTR
         })
         count = Ui.text(this, "", 20f, color = 0xCCFFFFFF.toInt()).apply {
             gravity = Gravity.CENTER; setPadding(0, Ui.dp(ctx, 28f), 0, 0)
         }
         page.addView(count)
-        page.addView(Ui.text(this, "من الموبايل بتقدر تضيف صور، تحذفها، وتختار كل قديش تتبدّل.\nاضغط رجوع لما تخلص.", 17f,
+        page.addView(Ui.text(this, T.s("photos_hint"), 17f,
             color = 0x99FFFFFF.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, Ui.dp(ctx, 16f), 0, 0) })
+        Ui.direction(page)
         setContentView(page)
         Ui.hideSystemUi(page)
         updateCount()
@@ -55,7 +56,7 @@ class PhotosActivity : Activity() {
     }
 
     private fun updateCount() {
-        count.text = "عدد الصور: ${Photos.list(this).size} · التبديل كل ${Photos.intervalSec(this)} ثانية"
+        count.text = T.f("photos_count", Photos.list(this).size, Photos.intervalSec(this))
     }
 
     private fun localIp(): String? = try {

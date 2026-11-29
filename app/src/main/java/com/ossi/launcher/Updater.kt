@@ -120,7 +120,7 @@ object Updater {
             main.post {
                 if (ok) install(act) else {
                     progress(-2)
-                    Toast.makeText(act, "ما قدرت نزّل التحديث، جرّب كمان مرة", Toast.LENGTH_LONG).show()
+                    Toast.makeText(act, T.s("update_fail"), Toast.LENGTH_LONG).show()
                 }
             }
         }.start()
@@ -130,7 +130,7 @@ object Updater {
         val f = apkFile(act)
         if (!f.exists()) return
         if (Build.VERSION.SDK_INT >= 26 && !act.packageManager.canRequestPackageInstalls()) {
-            Toast.makeText(act, "اسمح لـ Ossi Launcher بتثبيت التطبيقات، وبعدين اضغط تحديث كمان مرة", Toast.LENGTH_LONG).show()
+            Toast.makeText(act, T.s("update_perm"), Toast.LENGTH_LONG).show()
             try {
                 act.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.packageName)))
             } catch (_: Throwable) {
@@ -145,7 +145,7 @@ object Updater {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             })
         } catch (e: Throwable) {
-            Toast.makeText(act, "ما قدرت افتح المثبّت: ${e.message}", Toast.LENGTH_LONG).show()
+            Toast.makeText(act, T.s("installer_fail") + ": " + e.message, Toast.LENGTH_LONG).show()
         }
     }
 }
