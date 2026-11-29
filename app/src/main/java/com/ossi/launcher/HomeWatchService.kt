@@ -3,6 +3,7 @@ package com.ossi.launcher
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
 /**
@@ -22,6 +23,30 @@ class HomeWatchService : AccessibilityService() {
         if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg in AMAZON_HOME) launchHome()
+    }
+
+    /**
+     * Catch the remote's Home button before the system sees it. If the system handles Home,
+     * Android blocks other apps from opening for ~5 seconds ("app switch protection"), which is
+     * why Amazon's screen showed first. Short press = Ossi Launcher, long press = Fire TV settings.
+     */
+    private var homeDown = 0L
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_HOME) return false
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) homeDown = SystemClock.elapsedRealtime()
+            KeyEvent.ACTION_UP -> {
+                val held = SystemClock.elapsedRealtime() - homeDown
+                if (held > 700) openSettings() else { lastLaunch = 0; launchHome() }
+            }
+        }
+        return true
+    }
+
+    private fun openSettings() {
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Throwable) { }
     }
 
     override fun onInterrupt() {}
