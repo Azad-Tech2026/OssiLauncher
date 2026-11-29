@@ -87,7 +87,7 @@ class MainActivity : Activity() {
         timeFmt = SimpleDateFormat(if (Prefs.clock24) "HH:mm$sec" else "h:mm$sec a", loc)
         dateFmt = SimpleDateFormat(if (Prefs.lang == "ar") "EEEE، d MMMM" else if (Prefs.lang == "de") "EEEE, d. MMMM" else "EEEE, d MMMM", loc)
 
-        root = FrameLayout(this)
+        root = FrameLayout(this).apply { clipChildren = false }
         Ui.direction(root)
         root.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, Prefs.background)
         bgA = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
@@ -115,10 +115,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
             clipChildren = false; clipToPadding = false
-            setPadding(dp(30f), dp(16f), dp(30f), dp(6f))
+            setPadding(dp(30f), dp(30f), dp(30f), dp(8f))
         }
         scroller.addView(dock, FrameLayout.LayoutParams(-1, -2))
-        root.addView(scroller, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(20f) })
+        root.addView(scroller, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(8f) })
 
         setContentView(root)
         Ui.hideSystemUi(root)
@@ -150,24 +150,24 @@ class MainActivity : Activity() {
     private fun buildTopBar(): LinearLayout {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.TOP
-            setPadding(dp(34f), dp(16f), dp(34f), 0)
+            gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false; clipToPadding = false
+            setPadding(dp(34f), dp(22f), dp(34f), dp(8f))
         }
         val logo = Ui.text(this, "Ossi", 24f, bold = true, color = Ui.accent).apply {
-            setShadowLayer(14f, 0f, 0f, Ui.MAGENTA)
             textDirection = View.TEXT_DIRECTION_LTR
         }
-        bar.addView(logo, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(30f); topMargin = dp(6f) })
-        bar.addView(Ui.iconButton(this, T.s("my_apps"), getDrawable(R.drawable.ic_apps)) {
+        bar.addView(logo, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(30f) })
+        bar.addView(Ui.navChip(this, T.s("my_apps"), getDrawable(R.drawable.ic_apps)) {
             startActivity(Intent(this, AllAppsActivity::class.java))
         })
-        bar.addView(Ui.iconButton(this, T.s("photos"), getDrawable(R.drawable.ic_photo)) {
+        bar.addView(Ui.navChip(this, T.s("photos"), getDrawable(R.drawable.ic_photo)) {
             startActivity(Intent(this, PhotosActivity::class.java))
         })
-        bar.addView(Ui.iconButton(this, T.s("wifi"), getDrawable(R.drawable.ic_wifi)) {
+        bar.addView(Ui.navChip(this, T.s("wifi"), getDrawable(R.drawable.ic_wifi)) {
             openSettings(Settings.ACTION_WIFI_SETTINGS)
         })
-        bar.addView(Ui.iconButton(this, T.s("settings"), getDrawable(R.drawable.ic_settings)) {
+        bar.addView(Ui.navChip(this, T.s("settings"), getDrawable(R.drawable.ic_settings)) {
             startActivity(Intent(this, SettingsActivity::class.java))
         })
         updateChip = Ui.navChip(this, T.s("update_new"), getDrawable(R.drawable.ic_update)) { onUpdateClicked() }.apply {
@@ -182,7 +182,7 @@ class MainActivity : Activity() {
         updateText = updateChip.getChildAt(1) as TextView
         updateText.setTextColor(0xFF0B1020.toInt()); updateText.setShadowLayer(0f, 0f, 0f, 0)
         updateText.typeface = Fonts.get(true)
-        bar.addView(updateChip, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6f); marginStart = dp(8f) })
+        bar.addView(updateChip, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8f) })
 
         bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
 
@@ -191,7 +191,7 @@ class MainActivity : Activity() {
             clock = Ui.text(this, "", 30f * Prefs.clockScale, color = Ui.accent).apply { typeface = Fonts.light() }
             clockCol.addView(clock)
             if (Prefs.showDate) {
-                date = Ui.text(this, "", 11.5f, color = 0xE0FFFFFF.toInt())
+                date = Ui.text(this, "", 12.5f, color = 0xF0FFFFFF.toInt())
                 clockCol.addView(date)
             }
             bar.addView(clockCol)

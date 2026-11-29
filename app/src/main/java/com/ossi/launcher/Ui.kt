@@ -28,13 +28,13 @@ object Ui {
     }
 
     fun text(ctx: Context, s: String, sizeSp: Float, bold: Boolean = false, color: Int = Color.WHITE,
-             scaled: Boolean = true): TextView =
+             scaled: Boolean = true, shadow: Boolean = false): TextView =
         TextView(ctx).apply {
             text = s
             setTextSize(TypedValue.COMPLEX_UNIT_SP, if (scaled) sizeSp * Prefs.textScale else sizeSp)
             setTextColor(color)
             typeface = Fonts.get(bold)
-            setShadowLayer(10f, 0f, 2f, 0xDD000000.toInt())
+            if (shadow) setShadowLayer(4f, 0f, 1f, 0x99000000.toInt())
         }
 
     private fun focusAnim(v: View, has: Boolean, scale: Float) {
@@ -105,20 +105,20 @@ object Ui {
         val chip = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(ctx, 12f), dp(ctx, 7f), dp(ctx, 12f), dp(ctx, 7f))
+            setPadding(dp(ctx, 16f), dp(ctx, 9f), dp(ctx, 16f), dp(ctx, 9f))
             isFocusable = true; isClickable = true
-            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(ctx, 6f) }
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(ctx, 10f) }
         }
         val iv = ImageView(ctx).apply { setImageDrawable(icon); tint(this, accent) }
-        chip.addView(iv, LinearLayout.LayoutParams(dp(ctx, 15f), dp(ctx, 15f)).apply { marginEnd = dp(ctx, 7f) })
-        chip.addView(text(ctx, label, 14f))
+        chip.addView(iv, LinearLayout.LayoutParams(dp(ctx, 18f), dp(ctx, 18f)).apply { marginEnd = dp(ctx, 9f) })
+        chip.addView(text(ctx, label, 15f, bold = true))
         fun bg(f: Boolean) = GradientDrawable().apply {
-            cornerRadius = dp(ctx, 18f).toFloat()
-            setColor(if (f) 0x33FFFFFF else 0x00000000)
-            if (f) setStroke(dp(ctx, 1.5f), accent)
+            cornerRadius = dp(ctx, 22f).toFloat()
+            setColor(if (f) 0xFF2A3352.toInt() else 0xF01A2036.toInt())
+            setStroke(dp(ctx, if (f) 2.5f else 1f), if (f) accent else 0x33FFFFFF)
         }
         chip.background = bg(false)
-        chip.setOnFocusChangeListener { v, has -> v.background = bg(has); focusAnim(v, has, 1.06f) }
+        chip.setOnFocusChangeListener { v, has -> v.background = bg(has); focusAnim(v, has, 1.07f) }
         chip.setOnClickListener { onClick() }
         return chip
     }
@@ -211,7 +211,7 @@ object Ui {
         val iconSize = if (style == 2) 60f else 46f
         box.addView(iv, FrameLayout.LayoutParams(dp(ctx, iconSize * sc), dp(ctx, iconSize * sc), Gravity.CENTER))
         item.addView(box, LinearLayout.LayoutParams(dp(ctx, 74f * sc), dp(ctx, 74f * sc)))
-        val tv = text(ctx, label, 13f, bold = true).apply {
+        val tv = text(ctx, label, 13f, bold = true, shadow = true).apply {
             gravity = Gravity.CENTER; maxLines = 1; alpha = 0.9f
             setPadding(0, dp(ctx, 9f), 0, 0)
             ellipsize = TextUtils.TruncateAt.END
@@ -220,8 +220,7 @@ object Ui {
         item.addView(tv, LinearLayout.LayoutParams(-1, -2))
         item.setOnFocusChangeListener { _, has ->
             box.background = bg(has)
-            box.animate().scaleX(if (has) 1.15f else 1f).scaleY(if (has) 1.15f else 1f)
-                .translationY(if (has) -dp(ctx, 4f).toFloat() else 0f).setDuration(110).start()
+            box.animate().scaleX(if (has) 1.12f else 1f).scaleY(if (has) 1.12f else 1f).setDuration(110).start()
             tv.alpha = if (has) 1f else 0.9f
             if (!Prefs.showLabels) tv.visibility = if (has) View.VISIBLE else View.GONE
         }
