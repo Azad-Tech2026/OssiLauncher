@@ -201,13 +201,10 @@ class SettingsActivity : Activity() {
     }
 
     private fun fillSystem() {
-        action("o_home", value = { if (homeActive()) T.s("v_active") else T.s("v_inactive") }) {
-            if (!homeActive()) Ui.toast(this, T.s("inactive_help"))
-            open(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-        }
-        action("o_boot", value = { if (Settings.canDrawOverlays(this)) T.s("v_active") else T.s("v_inactive") }) {
-            if (!Settings.canDrawOverlays(this)) Ui.toast(this, T.s("inactive_help"))
-        }
+        val setup = { startActivity(Intent(this, AdbSetupActivity::class.java)) }
+        action("adb_row", value = { T.s("v_open") }) { setup() }
+        action("o_home", value = { if (homeActive()) T.s("v_active") else T.s("v_inactive") }) { setup() }
+        action("o_boot", value = { if (Settings.canDrawOverlays(this)) T.s("v_active") else T.s("v_inactive") }) { setup() }
         action("o_sys", value = { T.s("v_open") }) { open(Settings.ACTION_SETTINGS) }
         action("o_upd", value = { T.s("v_check") }) {
             Updater.check(this, force = true) { rel ->

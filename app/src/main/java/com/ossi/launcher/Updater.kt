@@ -83,7 +83,7 @@ object Updater {
 
     fun apkFile(ctx: Context) = File(ctx.cacheDir, "update.apk")
 
-    /** Downloads the APK (following GitHub's redirects), reporting percent on the main thread, then installs. */
+    /** Downloads the APK (following GitHub's redirects), reporting percent on the main thread; 100 = ready to install, -2 = failed. */
     fun downloadAndInstall(act: Activity, rel: Release, progress: (Int) -> Unit) {
         Thread {
             var ok = false
@@ -109,7 +109,7 @@ object Updater {
                         while (true) {
                             val n = inp.read(buf); if (n < 0) break
                             out.write(buf, 0, n); done += n
-                            val pct = if (total > 0) (done * 100 / total).toInt() else -1
+                            val pct = if (total > 0) minOf(99, (done * 100 / total).toInt()) else -1
                             if (pct != last) { last = pct; main.post { progress(pct) } }
                         }
                     }
@@ -118,7 +118,7 @@ object Updater {
                 ok = true
             } catch (_: Throwable) { }
             main.post {
-                if (ok) install(act) else {
+                if (ok) progress(100) else {
                     progress(-2)
                     Toast.makeText(act, T.s("update_fail"), Toast.LENGTH_LONG).show()
                 }

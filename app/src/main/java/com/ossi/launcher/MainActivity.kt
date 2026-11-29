@@ -390,13 +390,17 @@ class MainActivity : Activity() {
         }
     }
 
+    private var focusOnUpdate = false
+
     private fun rememberFocus() {
+        focusOnUpdate = focusOnUpdate || updateChip.hasFocus()
         val f = currentFocus ?: return
         val i = dock.indexOfChild(f)
         if (i >= 0) lastFocus = i
     }
 
     private fun restoreFocus() {
+        if (focusOnUpdate) { focusOnUpdate = false; updateChip.post { updateChip.requestFocus() }; return }
         dock.post {
             dock.getChildAt(lastFocus.coerceIn(0, maxOf(0, dock.childCount - 1)))?.requestFocus()
         }
@@ -407,8 +411,11 @@ class MainActivity : Activity() {
     private fun showUpdate(rel: Updater.Release?) {
         pendingUpdate = rel
         if (downloading) return
-        updateText.text = if (rel != null) T.s("update_new") + "  " + rel.name.substringAfterLast(' ')
-                          else T.s("up_to_date") + "  " + Updater.installedName(this)
+        updateText.text = when {
+            rel == null -> T.s("up_to_date") + "  " + Updater.installedName(this)
+            readyToInstall(rel) -> T.s("update_install")
+            else -> T.s("update_new") + "  " + rel.name.substringAfterLast(' ')
+        }
         updateIcon.setImageResource(if (rel != null) R.drawable.ic_update else R.drawable.ic_check)
         styleUpdateChip(updateChip.hasFocus())
     }
@@ -426,37 +433,38 @@ class MainActivity : Activity() {
         updateIcon.imageTintList = android.content.res.ColorStateList.valueOf(if (hot) fg else Ui.accent)
     }
 
+    /** Already downloaded the APK for this release? Then the button just installs. */
+    private fun readyToInstall(rel: Updater.Release) =
+        Updater.apkFile(this).exists() && getSharedPreferences("ossi", MODE_PRIVATE).getLong("dlCode", 0) == rel.code
+
+    /**
+     * One button, three steps: "New update 1.1.x" → (OK) downloads with % on the button →
+     * "Press to install" → (OK) opens the installer. Focus stays on the button the whole time.
+     */
     private fun onUpdateClicked() {
         val rel = pendingUpdate
         if (rel == null) {
-            // Up to date: check right now.
             Updater.check(this, force = true) { r -> showUpdate(r); if (r == null) Ui.toast(this, T.s("update_none")) }
             return
         }
         if (downloading) return
-        val prefs = getSharedPreferences("ossi", MODE_PRIVATE)
-        if (Updater.apkFile(this).exists() && prefs.getLong("dlCode", 0) == rel.code) {
-            Updater.install(this); return
-        }
-        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(T.s("update_title"))
-            .setMessage(T.f("update_msg", rel.name, Updater.installedName(this)))
-            .setPositiveButton(T.s("update_yes")) { _, _ ->
-                downloading = true
-                updateText.text = T.s("update_dl0")
-                Updater.downloadAndInstall(this, rel) { pct ->
-                    when {
-                        pct == -2 -> { downloading = false; updateText.text = T.s("update_new") + "  " + rel.name.substringAfterLast(' ') }
-                        pct >= 100 -> {
-                            downloading = false; updateText.text = T.s("update_install")
-                            prefs.edit().putLong("dlCode", rel.code).apply()
-                        }
-                        pct >= 0 -> updateText.text = T.f("update_dl", pct)
-                    }
+        if (readyToInstall(rel)) { focusOnUpdate = true; Updater.install(this); return }
+        downloading = true
+        updateText.text = T.s("update_dl0")
+        styleUpdateChip(updateChip.hasFocus())
+        Updater.downloadAndInstall(this, rel) { pct ->
+            when {
+                pct == -2 -> { downloading = false; updateText.text = T.s("update_new") + "  " + rel.name.substringAfterLast(' ') }
+                pct >= 100 -> {
+                    downloading = false
+                    getSharedPreferences("ossi", MODE_PRIVATE).edit().putLong("dlCode", rel.code).apply()
+                    updateText.text = T.s("update_install")
+                    updateIcon.setImageResource(R.drawable.ic_update)
                 }
+                pct >= 0 -> updateText.text = T.f("update_dl", pct)
             }
-            .setNegativeButton(T.s("later"), null)
-            .show()
+            styleUpdateChip(updateChip.hasFocus())
+        }
     }
 
     // ---------------- slideshow ----------------

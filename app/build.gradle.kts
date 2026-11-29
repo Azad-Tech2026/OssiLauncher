@@ -53,4 +53,6 @@ android {
 dependencies {
     // QR code on the Photos screen (pure Java, tiny after R8).
     implementation("com.google.zxing:core:3.5.3")
+    // Talk to the Fire TV's own ADB (127.0.0.1:5555) to enable the Home-button service without a PC/app.
+    implementation("dev.mobile:dadb:1.2.10")
 }

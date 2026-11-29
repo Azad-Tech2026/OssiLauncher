@@ -14,6 +14,14 @@ object T {
     }
 
     private val ar = mapOf(
+        "adb_title" to "تفعيل زر Home تلقائياً", "adb_row" to "تفعيل زر Home والتشغيل التلقائي",
+        "adb_intro" to "اللانشر رح يبعت الأوامر لحالو للفاير ستيك، بدون أي تطبيق تاني.\nإذا طلع عالشاشة سؤال \"السماح بتصحيح الأخطاء؟\" اختار \"دائماً\" واكبس OK.",
+        "adb_need" to "لازم تفعّل ADB-Debugging أول: الإعدادات ← Mein Fire TV ← Entwickleroptionen ← ADB-Debugging",
+        "adb_open_dev" to "فتح خيارات المطوّر", "adb_start" to "ابدأ التفعيل", "adb_off" to "إطفاء ADB-Debugging (للأمان)",
+        "adb_connecting" to "عم يتصل بالفاير ستيك… (وافق على السؤال عالشاشة إذا طلع)", "adb_ok" to "✓ تم! زر Home صار يفتح Ossi Launcher",
+        "adb_fail" to "✗ ما زبط: %s", "adb_s1" to "السماح بالتشغيل مع الجهاز", "adb_s2" to "تفعيل خدمة زر Home",
+        "adb_s3" to "تشغيل إمكانية الوصول", "adb_s4" to "السماح بتثبيت التحديثات", "adb_s5" to "السماح بقراءة اسم الواي فاي",
+        "adb_off_done" to "✓ انطفى ADB-Debugging",
         "net_title" to "الواي فاي والإنترنت", "net_status" to "الحالة", "net_connected" to "متصل ✓", "net_disconnected" to "غير متصل ✗",
         "net_name" to "اسم الشبكة", "net_signal" to "قوة الإشارة", "net_band" to "التردد", "net_link" to "سرعة الربط مع الراوتر",
         "net_ip" to "عنوان الجهاز", "net_gw" to "الراوتر", "net_ping" to "زمن الاستجابة (Ping)", "net_down" to "سرعة التنزيل", "net_up" to "سرعة الرفع",
@@ -28,7 +36,7 @@ object T {
         "srv_ok" to "✓ جاهز لاستقبال الصور", "srv_err" to "✗ ما قدرت شغّل خدمة الصور: %s",
         "srv_tip" to "إذا الموبايل قال الموقع مو متاح: اكتب العنوان كامل مع http:// وتأكد إنو الموبايل على الواي فاي مو على بيانات الجوال.",
         "my_apps" to "تطبيقاتي", "photos" to "صوري", "wifi" to "واي فاي", "settings" to "الإعدادات",
-        "update_new" to "تحديث جديد", "update_dl" to "عم ينزل %d%%", "update_dl0" to "عم ينزل…", "update_install" to "ثبّت التحديث",
+        "update_new" to "تحديث جديد", "update_dl" to "عم ينزل %d%%", "update_dl0" to "عم ينزل…", "update_install" to "اضغط الآن للتثبيت",
         "tagline" to "صورك وتطبيقاتك المفضّلة بمكان واحد.", "open_app" to "▶  افتح %s",
         "morning" to "صباح الخير", "afternoon" to "مساء الخير", "evening" to "مساء الخير",
         "add_app" to "إضافة تطبيق", "move_fwd" to "تقديم", "move_back" to "تأخير", "remove_home" to "إزالة من الرئيسية",
@@ -78,6 +86,14 @@ object T {
     )
 
     private val de = mapOf(
+        "adb_title" to "Home-Taste automatisch aktivieren", "adb_row" to "Home-Taste & Autostart aktivieren",
+        "adb_intro" to "Der Launcher sendet die Befehle selbst an den Fire TV – ohne andere App.\nWenn auf dem Bildschirm \"USB-Debugging zulassen?\" erscheint: \"Immer\" wählen und OK drücken.",
+        "adb_need" to "Zuerst ADB-Debugging einschalten: Einstellungen ← Mein Fire TV ← Entwickleroptionen ← ADB-Debugging",
+        "adb_open_dev" to "Entwickleroptionen öffnen", "adb_start" to "Aktivieren", "adb_off" to "ADB-Debugging ausschalten (Sicherheit)",
+        "adb_connecting" to "Verbinde mit dem Fire TV… (Frage auf dem Bildschirm bestätigen)", "adb_ok" to "✓ Fertig! Die Home-Taste öffnet jetzt Ossi Launcher",
+        "adb_fail" to "✗ Fehlgeschlagen: %s", "adb_s1" to "Start beim Einschalten erlauben", "adb_s2" to "Home-Tasten-Dienst aktivieren",
+        "adb_s3" to "Bedienungshilfen einschalten", "adb_s4" to "Updates installieren erlauben", "adb_s5" to "WLAN-Namen lesen erlauben",
+        "adb_off_done" to "✓ ADB-Debugging ist aus",
         "net_title" to "WLAN & Internet", "net_status" to "Status", "net_connected" to "Verbunden ✓", "net_disconnected" to "Nicht verbunden ✗",
         "net_name" to "Netzwerk", "net_signal" to "Signalstärke", "net_band" to "Frequenz", "net_link" to "Verbindungsrate zum Router",
         "net_ip" to "IP-Adresse", "net_gw" to "Router", "net_ping" to "Ping", "net_down" to "Download", "net_up" to "Upload",
@@ -92,7 +108,7 @@ object T {
         "srv_ok" to "✓ Bereit für Fotos", "srv_err" to "✗ Fotodienst konnte nicht starten: %s",
         "srv_tip" to "Wenn das Handy die Seite nicht öffnet: Adresse komplett mit http:// eingeben und prüfen, dass das Handy im WLAN ist (nicht mobile Daten).",
         "my_apps" to "Meine Apps", "photos" to "Fotos", "wifi" to "WLAN", "settings" to "Einstellungen",
-        "update_new" to "Update verfügbar", "update_dl" to "Lädt %d%%", "update_dl0" to "Lädt…", "update_install" to "Update installieren",
+        "update_new" to "Update verfügbar", "update_dl" to "Lädt %d%%", "update_dl0" to "Lädt…", "update_install" to "Jetzt installieren",
         "tagline" to "Deine Fotos und Lieblings-Apps an einem Ort.", "open_app" to "▶  %s öffnen",
         "morning" to "Guten Morgen", "afternoon" to "Guten Tag", "evening" to "Guten Abend",
         "add_app" to "App hinzufügen", "move_fwd" to "Nach vorne", "move_back" to "Nach hinten", "remove_home" to "Vom Startbildschirm entfernen",
@@ -140,6 +156,14 @@ object T {
     )
 
     private val en = mapOf(
+        "adb_title" to "Enable Home button automatically", "adb_row" to "Enable Home button & autostart",
+        "adb_intro" to "The launcher sends the commands to the Fire TV by itself – no other app needed.\nIf the screen asks \"Allow USB debugging?\", choose \"Always\" and press OK.",
+        "adb_need" to "Turn on ADB debugging first: Settings ← My Fire TV ← Developer options ← ADB debugging",
+        "adb_open_dev" to "Open developer options", "adb_start" to "Enable", "adb_off" to "Turn off ADB debugging (safer)",
+        "adb_connecting" to "Connecting to the Fire TV… (accept the prompt on screen)", "adb_ok" to "✓ Done! The Home button now opens Ossi Launcher",
+        "adb_fail" to "✗ Failed: %s", "adb_s1" to "Allow start on power-up", "adb_s2" to "Enable Home-button service",
+        "adb_s3" to "Turn on accessibility", "adb_s4" to "Allow installing updates", "adb_s5" to "Allow reading Wi-Fi name",
+        "adb_off_done" to "✓ ADB debugging is off",
         "net_title" to "Wi-Fi & Internet", "net_status" to "Status", "net_connected" to "Connected ✓", "net_disconnected" to "Not connected ✗",
         "net_name" to "Network", "net_signal" to "Signal", "net_band" to "Band", "net_link" to "Link speed to router",
         "net_ip" to "IP address", "net_gw" to "Router", "net_ping" to "Ping", "net_down" to "Download", "net_up" to "Upload",
@@ -154,7 +178,7 @@ object T {
         "srv_ok" to "✓ Ready for photos", "srv_err" to "✗ Couldn't start photo service: %s",
         "srv_tip" to "If your phone can't open the page: type the full address with http:// and make sure the phone is on Wi-Fi, not mobile data.",
         "my_apps" to "My apps", "photos" to "Photos", "wifi" to "Wi-Fi", "settings" to "Settings",
-        "update_new" to "Update available", "update_dl" to "Downloading %d%%", "update_dl0" to "Downloading…", "update_install" to "Install update",
+        "update_new" to "Update available", "update_dl" to "Downloading %d%%", "update_dl0" to "Downloading…", "update_install" to "Press to install",
         "tagline" to "Your photos and favourite apps in one place.", "open_app" to "▶  Open %s",
         "morning" to "Good morning", "afternoon" to "Good afternoon", "evening" to "Good evening",
         "add_app" to "Add app", "move_fwd" to "Move forward", "move_back" to "Move back", "remove_home" to "Remove from home",
