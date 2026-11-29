@@ -19,6 +19,8 @@ set A=adb -s %IP%:5555 shell
 %A% settings put secure accessibility_enabled 1
 %A% appops set com.ossi.launcher REQUEST_INSTALL_PACKAGES allow
 %A% pm grant com.ossi.launcher android.permission.ACCESS_FINE_LOCATION
+%A% appops set com.ossi.launcher MANAGE_EXTERNAL_STORAGE allow
+%A% appops set com.ossi.launcher GET_USAGE_STATS allow
 adb disconnect %IP%:5555
 echo.
 echo Fertig! Die Home-Taste oeffnet jetzt Ossi Launcher.
