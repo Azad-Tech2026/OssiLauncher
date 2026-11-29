@@ -14,6 +14,14 @@ object T {
     }
 
     private val ar = mapOf(
+        "tool_files" to "مدير الملفات", "tool_clean" to "تنظيف الجهاز",
+        "f_storage" to "التخزين: %1\$s فاضي من %2\$s", "f_apk_btn" to "🧹 امسح ملفات APK القديمة", "f_apk_found" to "لقيت %1\$d ملف APK بحجم %2\$s. نمسحهن كلهن؟",
+        "f_apk_none" to "ما في ملفات APK", "f_deleted" to "انمسح: %s", "f_del_q" to "حذف «%s»؟", "f_delete" to "حذف", "f_open_folder" to "فتح",
+        "f_up" to "⬆ رجوع للمجلد السابق", "f_empty" to "المجلد فاضي", "f_scanning" to "عم دوّر…", "f_items" to "%d عنصر",
+        "perm_title" to "بدها صلاحية مرة وحدة", "perm_text" to "ابعت هالأمر من Squiffix (أو أي تطبيق ADB)، وبعدين ارجع لهون:",
+        "c_ram" to "الذاكرة (RAM): %1\$s فاضي من %2\$s", "c_clean_btn" to "🧹 نظّف الذاكرة الآن", "c_freed" to "✓ تنظّف: %1\$d تطبيق، وانفضى %2\$s",
+        "c_recent" to "التطبيقات اللي اشتغلت آخر ٢٤ ساعة", "c_ago" to "من %s", "c_now" to "هلق", "c_min" to "%d دقيقة", "c_hour" to "%d ساعة",
+        "c_size" to "الحجم %s", "c_stop_bg" to "إيقاف بالخلفية", "c_force" to "إيقاف إجباري (صفحة التطبيق)", "c_stopped" to "انوقف: %s",
         "o_dfmt" to "صيغة التاريخ", "o_dcolor" to "لون التاريخ", "v_df_names" to "اليوم واسم الشهر", "v_df_nums" to "أرقام (29/11/2026)", "v_df_daynums" to "اليوم وأرقام", "v_df_year" to "اسم الشهر والسنة", "v_dc_same" to "متل الساعة", "o_fit" to "عرض الصور", "v_fit_auto" to "تلقائي (الطولية كاملة)", "v_fit_fill" to "ملء الشاشة", "v_fit_whole" to "الصورة كاملة دايماً", "p_whole" to "كاملة", "p_fill" to "ملء الشاشة", "p_drag" to "اسحب الصورة لتختار الجزء اللي بيطلع", "adb_why" to "أمازون منعت التطبيقات تبعت أوامر للفاير ستيك من جوّاه، فلازم تنبعت مرة وحدة من اللابتوب أو الموبايل. بعدها بتضل شغالة.",
         "adb_pc_title" to "💻 من اللابتوب (الأسهل والأوثق)",
         "adb_pc_steps" to "1. نزّل «SDK Platform-Tools for Windows» من موقع Google الرسمي: developer.android.com/tools/releases/platform-tools\n2. نزّل ملف ossi-setup.bat من GitHub: github.com/azadiapk-tech/ossi-launcher ← tools\n3. حطّو بمجلد platform-tools وكبس عليه دبل كليك\n4. اكتب عنوان الفاير ستيك: %s\n5. عالتلفزيون اختار «دائماً» واكبس OK",
@@ -91,6 +99,14 @@ object T {
     )
 
     private val de = mapOf(
+        "tool_files" to "Dateimanager", "tool_clean" to "Gerät reinigen",
+        "f_storage" to "Speicher: %1\$s frei von %2\$s", "f_apk_btn" to "🧹 Alte APK-Dateien löschen", "f_apk_found" to "%1\$d APK-Dateien (%2\$s) gefunden. Alle löschen?",
+        "f_apk_none" to "Keine APK-Dateien", "f_deleted" to "Gelöscht: %s", "f_del_q" to "«%s» löschen?", "f_delete" to "Löschen", "f_open_folder" to "Öffnen",
+        "f_up" to "⬆ Zurück zum übergeordneten Ordner", "f_empty" to "Ordner ist leer", "f_scanning" to "Suche…", "f_items" to "%d Einträge",
+        "perm_title" to "Einmalige Berechtigung nötig", "perm_text" to "Sende diesen Befehl mit Squiffix (oder einer ADB-App) und komm dann zurück:",
+        "c_ram" to "Arbeitsspeicher: %1\$s frei von %2\$s", "c_clean_btn" to "🧹 Speicher jetzt bereinigen", "c_freed" to "✓ Bereinigt: %1\$d Apps, %2\$s frei geworden",
+        "c_recent" to "In den letzten 24 Stunden benutzte Apps", "c_ago" to "vor %s", "c_now" to "gerade", "c_min" to "%d Min.", "c_hour" to "%d Std.",
+        "c_size" to "Größe %s", "c_stop_bg" to "Im Hintergrund beenden", "c_force" to "Beenden erzwingen (App-Info)", "c_stopped" to "Beendet: %s",
         "o_dfmt" to "Datumsformat", "o_dcolor" to "Datumsfarbe", "v_df_names" to "Wochentag & Monatsname", "v_df_nums" to "Zahlen (29.11.2026)", "v_df_daynums" to "Wochentag & Zahlen", "v_df_year" to "Monatsname & Jahr", "v_dc_same" to "Wie die Uhr", "o_fit" to "Fotos anzeigen", "v_fit_auto" to "Automatisch (Hochformat ganz)", "v_fit_fill" to "Bildschirm füllen", "v_fit_whole" to "Immer ganzes Foto", "p_whole" to "Ganz", "p_fill" to "Füllen", "p_drag" to "Foto ziehen, um den Ausschnitt zu wählen", "adb_why" to "Amazon verbietet Apps, dem Fire TV selbst ADB-Befehle zu schicken. Sie müssen einmalig vom Laptop oder Handy kommen und bleiben danach aktiv.",
         "adb_pc_title" to "💻 Vom Laptop (am einfachsten)",
         "adb_pc_steps" to "1. «SDK Platform-Tools for Windows» von Google laden: developer.android.com/tools/releases/platform-tools\n2. ossi-setup.bat von GitHub laden: github.com/azadiapk-tech/ossi-launcher ← tools\n3. In den Ordner platform-tools legen und doppelklicken\n4. IP-Adresse des Fire TV eingeben: %s\n5. Am Fernseher «Immer erlauben» wählen und OK drücken",
@@ -166,6 +182,14 @@ object T {
     )
 
     private val en = mapOf(
+        "tool_files" to "File manager", "tool_clean" to "Clean device",
+        "f_storage" to "Storage: %1\$s free of %2\$s", "f_apk_btn" to "🧹 Delete old APK files", "f_apk_found" to "Found %1\$d APK files (%2\$s). Delete them all?",
+        "f_apk_none" to "No APK files", "f_deleted" to "Deleted: %s", "f_del_q" to "Delete «%s»?", "f_delete" to "Delete", "f_open_folder" to "Open",
+        "f_up" to "⬆ Up to parent folder", "f_empty" to "Folder is empty", "f_scanning" to "Searching…", "f_items" to "%d items",
+        "perm_title" to "One-time permission needed", "perm_text" to "Send this command with Squiffix (or any ADB app), then come back:",
+        "c_ram" to "Memory (RAM): %1\$s free of %2\$s", "c_clean_btn" to "🧹 Clean memory now", "c_freed" to "✓ Cleaned: %1\$d apps, %2\$s freed",
+        "c_recent" to "Apps used in the last 24 hours", "c_ago" to "%s ago", "c_now" to "just now", "c_min" to "%d min", "c_hour" to "%d h",
+        "c_size" to "Size %s", "c_stop_bg" to "Stop in background", "c_force" to "Force stop (app info)", "c_stopped" to "Stopped: %s",
         "o_dfmt" to "Date format", "o_dcolor" to "Date colour", "v_df_names" to "Weekday & month name", "v_df_nums" to "Numbers (29/11/2026)", "v_df_daynums" to "Weekday & numbers", "v_df_year" to "Month name & year", "v_dc_same" to "Same as clock", "o_fit" to "Show photos", "v_fit_auto" to "Auto (portrait whole)", "v_fit_fill" to "Fill screen", "v_fit_whole" to "Always whole photo", "p_whole" to "Whole", "p_fill" to "Fill", "p_drag" to "Drag the photo to choose what shows", "adb_why" to "Amazon blocks apps from sending ADB commands to the Fire TV itself, so they must be sent once from a laptop or phone. They stay active afterwards.",
         "adb_pc_title" to "💻 From a laptop (easiest)",
         "adb_pc_steps" to "1. Download «SDK Platform-Tools for Windows» from Google: developer.android.com/tools/releases/platform-tools\n2. Download ossi-setup.bat from GitHub: github.com/azadiapk-tech/ossi-launcher ← tools\n3. Put it in the platform-tools folder and double-click it\n4. Enter the Fire TV address: %s\n5. On the TV choose «Always allow» and press OK",

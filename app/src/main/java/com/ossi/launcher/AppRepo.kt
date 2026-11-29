@@ -53,14 +53,33 @@ object AppRepo {
                 map[ai.packageName] = AppEntry(ai.packageName, label, banner, icon)
             }
         }
-        val list = map.values.sortedBy { it.label.lowercase() }
+        val list = map.values.sortedBy { it.label.lowercase() } + tools(ctx)
         cache = list
         return list
     }
 
     fun find(ctx: Context, pkg: String): AppEntry? = all(ctx).firstOrNull { it.pkg == pkg }
 
+    // ---------- built-in tools (shown like apps, can be pinned to the dock) ----------
+    const val TOOL_FILES = "tool.files"
+    const val TOOL_CLEAN = "tool.clean"
+
+    private fun tools(ctx: Context): List<AppEntry> {
+        fun icon(res: Int) = ctx.getDrawable(res)?.mutate()?.apply { setTint(Prefs.accent) }
+        return listOf(
+            AppEntry(TOOL_FILES, T.s("tool_files"), null, icon(R.drawable.ic_folder)),
+            AppEntry(TOOL_CLEAN, T.s("tool_clean"), null, icon(R.drawable.ic_clean)),
+        )
+    }
+
+    private fun launchTool(ctx: Context, pkg: String): Boolean {
+        val cls = when (pkg) { TOOL_FILES -> FilesActivity::class.java; TOOL_CLEAN -> CleanerActivity::class.java; else -> return false }
+        ctx.startActivity(Intent(ctx, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return true
+    }
+
     fun launch(ctx: Context, pkg: String) {
+        if (pkg.startsWith("tool.") && launchTool(ctx, pkg)) return
         val pm = ctx.packageManager
         val i = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
         if (i == null) {

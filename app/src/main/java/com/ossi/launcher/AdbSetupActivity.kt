@@ -58,6 +58,7 @@ class AdbSetupActivity : Activity() {
         check("adb_s1") { Settings.canDrawOverlays(this) }
         check("adb_s4") { Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls() }
         check("adb_s5") { checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED }
+        check("tool_files") { Build.VERSION.SDK_INT < 30 || android.os.Environment.isExternalStorageManager() }
 
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false
@@ -90,6 +91,8 @@ class AdbSetupActivity : Activity() {
             "adb shell settings put secure accessibility_enabled 1",
             "adb shell appops set $packageName REQUEST_INSTALL_PACKAGES allow",
             "adb shell pm grant $packageName android.permission.ACCESS_FINE_LOCATION",
+            "adb shell appops set $packageName MANAGE_EXTERNAL_STORAGE allow",
+            "adb shell appops set $packageName GET_USAGE_STATS allow",
         )
         box.addView(Ui.text(this, cmds.joinToString("\n"), 12.5f, color = 0xFFD7DEE8.toInt()).apply {
             typeface = android.graphics.Typeface.MONOSPACE
