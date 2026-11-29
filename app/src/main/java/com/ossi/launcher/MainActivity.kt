@@ -43,6 +43,13 @@ class MainActivity : Activity() {
     private lateinit var dock: LinearLayout
     private lateinit var updateChip: LinearLayout
     private lateinit var updateText: TextView
+    private lateinit var updateIcon: ImageView
+    private val updatePoll = object : Runnable {
+        override fun run() {
+            if (!downloading) Updater.check(this@MainActivity) { rel -> showUpdate(rel) }
+            main.postDelayed(this, 5 * 60_000L)
+        }
+    }
 
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -170,19 +177,16 @@ class MainActivity : Activity() {
         bar.addView(Ui.navChip(this, T.s("settings"), getDrawable(R.drawable.ic_settings)) {
             startActivity(Intent(this, SettingsActivity::class.java))
         })
-        updateChip = Ui.navChip(this, T.s("update_new"), getDrawable(R.drawable.ic_update)) { onUpdateClicked() }.apply {
-            background = GradientDrawable().apply { cornerRadius = dp(18f).toFloat(); setColor(Ui.accent) }
-            visibility = View.GONE
-            setOnFocusChangeListener { v, has ->
-                v.animate().scaleX(if (has) 1.08f else 1f).scaleY(if (has) 1.08f else 1f).setDuration(110).start()
-                (v.background as? GradientDrawable)?.setStroke(if (has) dp(2f) else 0, 0xFFFFFFFF.toInt())
-            }
-        }
-        (updateChip.getChildAt(0) as ImageView).imageTintList = android.content.res.ColorStateList.valueOf(0xFF0B1020.toInt())
+        // Next to Settings: "Up to date ✓" or, when a new release exists, "New update ⬇" (highlighted).
+        updateChip = Ui.navChip(this, T.s("up_to_date"), getDrawable(R.drawable.ic_check)) { onUpdateClicked() }
+        updateIcon = updateChip.getChildAt(0) as ImageView
         updateText = updateChip.getChildAt(1) as TextView
-        updateText.setTextColor(0xFF0B1020.toInt()); updateText.setShadowLayer(0f, 0f, 0f, 0)
-        updateText.typeface = Fonts.get(true)
-        bar.addView(updateChip, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8f) })
+        updateChip.setOnFocusChangeListener { v, has ->
+            v.animate().scaleX(if (has) 1.07f else 1f).scaleY(if (has) 1.07f else 1f).setDuration(110).start()
+            styleUpdateChip(has)
+        }
+        bar.addView(updateChip)
+        styleUpdateChip(false)
 
         bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
 
@@ -232,7 +236,7 @@ class MainActivity : Activity() {
         if (builtVersion != AppRepo.version) buildDock()
         restoreFocus()
         startSlideshow()
-        if (!downloading) Updater.check(this) { rel -> showUpdate(rel) }
+        main.post(updatePoll)
     }
 
     override fun onPause() {
@@ -240,6 +244,7 @@ class MainActivity : Activity() {
         try { unregisterReceiver(tick) } catch (_: Throwable) {}
         main.removeCallbacks(nextPhoto)
         main.removeCallbacks(secondTick)
+        main.removeCallbacks(updatePoll)
         rememberFocus()
     }
 
@@ -394,12 +399,31 @@ class MainActivity : Activity() {
     private fun showUpdate(rel: Updater.Release?) {
         pendingUpdate = rel
         if (downloading) return
-        updateChip.visibility = if (rel != null) View.VISIBLE else View.GONE
-        updateText.text = T.s("update_new")
+        updateText.text = T.s(if (rel != null) "update_new" else "up_to_date")
+        updateIcon.setImageResource(if (rel != null) R.drawable.ic_update else R.drawable.ic_check)
+        styleUpdateChip(updateChip.hasFocus())
+    }
+
+    /** Up to date: same dark pill as the other buttons. Update available: filled with the accent colour. */
+    private fun styleUpdateChip(focused: Boolean) {
+        val hot = pendingUpdate != null || downloading
+        updateChip.background = GradientDrawable().apply {
+            cornerRadius = dp(22f).toFloat()
+            setColor(if (hot) Ui.accent else if (focused) 0xFF2A3352.toInt() else 0xF01A2036.toInt())
+            setStroke(dp(if (focused) 2.5f else 1f), if (focused) (if (hot) 0xFFFFFFFF.toInt() else Ui.accent) else 0x33FFFFFF)
+        }
+        val fg = if (hot) 0xFF0B1020.toInt() else 0xFFFFFFFF.toInt()
+        updateText.setTextColor(fg)
+        updateIcon.imageTintList = android.content.res.ColorStateList.valueOf(if (hot) fg else Ui.accent)
     }
 
     private fun onUpdateClicked() {
-        val rel = pendingUpdate ?: return
+        val rel = pendingUpdate
+        if (rel == null) {
+            // Up to date: check right now.
+            Updater.check(this, force = true) { r -> showUpdate(r); if (r == null) Ui.toast(this, T.s("update_none")) }
+            return
+        }
         if (downloading) return
         val prefs = getSharedPreferences("ossi", MODE_PRIVATE)
         if (Updater.apkFile(this).exists() && prefs.getLong("dlCode", 0) == rel.code) {

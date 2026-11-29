@@ -38,11 +38,11 @@ object Updater {
     fun installedName(ctx: Context): String =
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: ""
 
-    /** Checks at most every [minHours] hours unless [force]. Calls back on the main thread with a newer release or null. */
-    fun check(ctx: Context, force: Boolean = false, minHours: Int = 3, cb: (Release?) -> Unit) {
+    /** Checks at most every [minMinutes] minutes unless [force]. Calls back on the main thread with a newer release or null. */
+    fun check(ctx: Context, force: Boolean = false, minMinutes: Int = 5, cb: (Release?) -> Unit) {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        if (!force && now - p.getLong("lastCheck", 0) < minHours * 3600_000L) {
+        if (!force && now - p.getLong("lastCheck", 0) < minMinutes * 60_000L) {
             cb(cached(ctx)); return
         }
         val app = ctx.applicationContext

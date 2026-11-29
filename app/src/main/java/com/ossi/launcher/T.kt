@@ -14,7 +14,7 @@ object T {
     }
 
     private val ar = mapOf(
-        "srv_wait" to "📱 ما وصل أي اتصال من الموبايل لسا", "srv_visit" to "📱 وصل اتصال من %1\$s الساعة %2\$s", "scan" to "امسح الكود بكاميرا الموبايل",
+        "up_to_date" to "النظام محدّث", "srv_wait" to "📱 ما وصل أي اتصال من الموبايل لسا", "srv_visit" to "📱 وصل اتصال من %1\$s الساعة %2\$s", "scan" to "امسح الكود بكاميرا الموبايل",
         "ls_hint2" to "OK لتغيير الإعداد · رجوع للتبويبات", "move_hint" to "◀ ▶ لتحريك التطبيق · OK للتثبيت",
         "uninstall" to "إلغاء التثبيت", "remove_dock" to "إزالة من الشريط",
         "srv_ok" to "✓ جاهز لاستقبال الصور", "srv_err" to "✗ ما قدرت شغّل خدمة الصور: %s",
@@ -70,7 +70,7 @@ object T {
     )
 
     private val de = mapOf(
-        "srv_wait" to "📱 Noch keine Verbindung vom Handy", "srv_visit" to "📱 Verbindung von %1\$s um %2\$s", "scan" to "Code mit der Handykamera scannen",
+        "up_to_date" to "Aktuell", "srv_wait" to "📱 Noch keine Verbindung vom Handy", "srv_visit" to "📱 Verbindung von %1\$s um %2\$s", "scan" to "Code mit der Handykamera scannen",
         "ls_hint2" to "OK zum Ändern · Zurück zu den Tabs", "move_hint" to "◀ ▶ zum Verschieben · OK zum Bestätigen",
         "uninstall" to "Deinstallieren", "remove_dock" to "Aus der Leiste entfernen",
         "srv_ok" to "✓ Bereit für Fotos", "srv_err" to "✗ Fotodienst konnte nicht starten: %s",
@@ -124,7 +124,7 @@ object T {
     )
 
     private val en = mapOf(
-        "srv_wait" to "📱 No connection from the phone yet", "srv_visit" to "📱 Connection from %1\$s at %2\$s", "scan" to "Scan the code with your phone camera",
+        "up_to_date" to "Up to date", "srv_wait" to "📱 No connection from the phone yet", "srv_visit" to "📱 Connection from %1\$s at %2\$s", "scan" to "Scan the code with your phone camera",
         "ls_hint2" to "OK to change · Back to tabs", "move_hint" to "◀ ▶ to move · OK to confirm",
         "uninstall" to "Uninstall", "remove_dock" to "Remove from dock",
         "srv_ok" to "✓ Ready for photos", "srv_err" to "✗ Couldn't start photo service: %s",
