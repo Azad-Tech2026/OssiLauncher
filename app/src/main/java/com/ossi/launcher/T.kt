@@ -14,6 +14,14 @@ object T {
     }
 
     private val ar = mapOf(
+        "net_title" to "الواي فاي والإنترنت", "net_status" to "الحالة", "net_connected" to "متصل ✓", "net_disconnected" to "غير متصل ✗",
+        "net_name" to "اسم الشبكة", "net_signal" to "قوة الإشارة", "net_band" to "التردد", "net_link" to "سرعة الربط مع الراوتر",
+        "net_ip" to "عنوان الجهاز", "net_gw" to "الراوتر", "net_ping" to "زمن الاستجابة (Ping)", "net_down" to "سرعة التنزيل", "net_up" to "سرعة الرفع",
+        "net_testing" to "جاري اختبار سرعة التنزيل…", "net_testing_up" to "جاري اختبار سرعة الرفع…", "net_testing_ping" to "جاري فحص الاتصال…",
+        "net_done" to "✓ خلص الاختبار", "net_fail" to "✗ ما قدرت اختبر السرعة، في مشكلة بالإنترنت",
+        "net_again" to "اختبار مرة تانية", "net_sys" to "إعدادات الواي فاي",
+        "sig_excellent" to "ممتازة", "sig_good" to "جيدة", "sig_fair" to "متوسطة", "sig_weak" to "ضعيفة",
+        "net_unknown" to "غير معروف", "net_ethernet" to "كابل (Ethernet)",
         "up_to_date" to "النظام محدّث", "srv_wait" to "📱 ما وصل أي اتصال من الموبايل لسا", "srv_visit" to "📱 وصل اتصال من %1\$s الساعة %2\$s", "scan" to "امسح الكود بكاميرا الموبايل",
         "ls_hint2" to "OK لتغيير الإعداد · رجوع للتبويبات", "move_hint" to "◀ ▶ لتحريك التطبيق · OK للتثبيت",
         "uninstall" to "إلغاء التثبيت", "remove_dock" to "إزالة من الشريط",
@@ -70,6 +78,14 @@ object T {
     )
 
     private val de = mapOf(
+        "net_title" to "WLAN & Internet", "net_status" to "Status", "net_connected" to "Verbunden ✓", "net_disconnected" to "Nicht verbunden ✗",
+        "net_name" to "Netzwerk", "net_signal" to "Signalstärke", "net_band" to "Frequenz", "net_link" to "Verbindungsrate zum Router",
+        "net_ip" to "IP-Adresse", "net_gw" to "Router", "net_ping" to "Ping", "net_down" to "Download", "net_up" to "Upload",
+        "net_testing" to "Download wird gemessen…", "net_testing_up" to "Upload wird gemessen…", "net_testing_ping" to "Verbindung wird geprüft…",
+        "net_done" to "✓ Test abgeschlossen", "net_fail" to "✗ Test fehlgeschlagen – Internetproblem?",
+        "net_again" to "Erneut testen", "net_sys" to "WLAN-Einstellungen",
+        "sig_excellent" to "Ausgezeichnet", "sig_good" to "Gut", "sig_fair" to "Mittel", "sig_weak" to "Schwach",
+        "net_unknown" to "Unbekannt", "net_ethernet" to "Kabel (Ethernet)",
         "up_to_date" to "Aktuell", "srv_wait" to "📱 Noch keine Verbindung vom Handy", "srv_visit" to "📱 Verbindung von %1\$s um %2\$s", "scan" to "Code mit der Handykamera scannen",
         "ls_hint2" to "OK zum Ändern · Zurück zu den Tabs", "move_hint" to "◀ ▶ zum Verschieben · OK zum Bestätigen",
         "uninstall" to "Deinstallieren", "remove_dock" to "Aus der Leiste entfernen",
@@ -124,6 +140,14 @@ object T {
     )
 
     private val en = mapOf(
+        "net_title" to "Wi-Fi & Internet", "net_status" to "Status", "net_connected" to "Connected ✓", "net_disconnected" to "Not connected ✗",
+        "net_name" to "Network", "net_signal" to "Signal", "net_band" to "Band", "net_link" to "Link speed to router",
+        "net_ip" to "IP address", "net_gw" to "Router", "net_ping" to "Ping", "net_down" to "Download", "net_up" to "Upload",
+        "net_testing" to "Testing download…", "net_testing_up" to "Testing upload…", "net_testing_ping" to "Checking connection…",
+        "net_done" to "✓ Test finished", "net_fail" to "✗ Speed test failed – internet problem?",
+        "net_again" to "Test again", "net_sys" to "Wi-Fi settings",
+        "sig_excellent" to "Excellent", "sig_good" to "Good", "sig_fair" to "Fair", "sig_weak" to "Weak",
+        "net_unknown" to "Unknown", "net_ethernet" to "Cable (Ethernet)",
         "up_to_date" to "Up to date", "srv_wait" to "📱 No connection from the phone yet", "srv_visit" to "📱 Connection from %1\$s at %2\$s", "scan" to "Scan the code with your phone camera",
         "ls_hint2" to "OK to change · Back to tabs", "move_hint" to "◀ ▶ to move · OK to confirm",
         "uninstall" to "Uninstall", "remove_dock" to "Remove from dock",

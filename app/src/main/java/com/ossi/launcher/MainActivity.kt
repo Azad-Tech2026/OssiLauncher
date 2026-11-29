@@ -165,15 +165,7 @@ class MainActivity : Activity() {
             textDirection = View.TEXT_DIRECTION_LTR
         }
         bar.addView(logo, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(30f) })
-        bar.addView(Ui.navChip(this, T.s("my_apps"), getDrawable(R.drawable.ic_apps)) {
-            startActivity(Intent(this, AllAppsActivity::class.java))
-        })
-        bar.addView(Ui.navChip(this, T.s("photos"), getDrawable(R.drawable.ic_photo)) {
-            startActivity(Intent(this, PhotosActivity::class.java))
-        })
-        bar.addView(Ui.navChip(this, T.s("wifi"), getDrawable(R.drawable.ic_wifi)) {
-            openSettings(Settings.ACTION_WIFI_SETTINGS)
-        })
+        // Order: Settings, update status, Photos, My apps, Wi-Fi
         bar.addView(Ui.navChip(this, T.s("settings"), getDrawable(R.drawable.ic_settings)) {
             startActivity(Intent(this, SettingsActivity::class.java))
         })
@@ -188,6 +180,15 @@ class MainActivity : Activity() {
         bar.addView(updateChip)
         styleUpdateChip(false)
 
+        bar.addView(Ui.navChip(this, T.s("photos"), getDrawable(R.drawable.ic_photo)) {
+            startActivity(Intent(this, PhotosActivity::class.java))
+        })
+        bar.addView(Ui.navChip(this, T.s("my_apps"), getDrawable(R.drawable.ic_apps)) {
+            startActivity(Intent(this, AllAppsActivity::class.java))
+        })
+        bar.addView(Ui.navChip(this, T.s("wifi"), getDrawable(R.drawable.ic_wifi)) {
+            startActivity(Intent(this, NetworkActivity::class.java))
+        })
         bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
 
         if (!Prefs.bigClock) {
