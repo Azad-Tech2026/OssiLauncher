@@ -185,6 +185,9 @@ class SettingsActivity : Activity() {
             colorOf = { i -> intArrayOf(Ui.accent, 0xFFFFFFFF.toInt(), 0xFFFFC857.toInt(), 0xFFD7DEE8.toInt())[i] })
         option("o_csize", sizes(), key = "clockSize", def = 1)
         option("o_date", onOff(), key = "showDate")
+        option("o_dfmt", listOf("v_df_names", "v_df_nums", "v_df_daynums", "v_df_year").map(T::s), key = "dateFmt")
+        option("o_dcolor", listOf("v_dc_same", "v_accentc", "v_white", "v_gold", "v_silver").map(T::s), key = "dateColor",
+            colorOf = { i -> intArrayOf(Prefs.clockColor, Ui.accent, 0xFFFFFFFF.toInt(), 0xFFFFC857.toInt(), 0xFFD7DEE8.toInt())[i] })
         option("o_cpos", listOf(T.s("v_top"), T.s("v_center")), key = "clockPos")
     }
 

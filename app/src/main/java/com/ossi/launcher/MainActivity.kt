@@ -92,7 +92,12 @@ class MainActivity : Activity() {
         val loc = T.locale()
         val sec = if (Prefs.clockSeconds) ":ss" else ""
         timeFmt = SimpleDateFormat(if (Prefs.clock24) "HH:mm$sec" else "h:mm$sec a", loc)
-        dateFmt = SimpleDateFormat(if (Prefs.lang == "ar") "EEEE، d MMMM" else if (Prefs.lang == "de") "EEEE, d. MMMM" else "EEEE, d MMMM", loc)
+        val patterns = when (Prefs.lang) {
+            "de" -> listOf("EEEE, d. MMMM", "dd.MM.yyyy", "EEEE, dd.MM.", "d. MMMM yyyy")
+            "en" -> listOf("EEEE, d MMMM", "dd/MM/yyyy", "EEEE, dd/MM", "d MMMM yyyy")
+            else -> listOf("EEEE، d MMMM", "dd/MM/yyyy", "EEEE، dd/MM", "d MMMM yyyy")
+        }
+        dateFmt = SimpleDateFormat(patterns[Prefs.dateFormat.coerceIn(0, 3)], loc)
 
         root = FrameLayout(this).apply { clipChildren = false }
         Ui.direction(root)
@@ -198,7 +203,7 @@ class MainActivity : Activity() {
             clock = Ui.text(this, "", 30f * Prefs.clockScale).also { Ui.styleClock(this, it) }
             clockCol.addView(clock)
             if (Prefs.showDate) {
-                date = Ui.text(this, "", 12.5f, color = 0xF0FFFFFF.toInt())
+                date = Ui.text(this, "", 13f * Prefs.clockScale).also { Ui.styleDate(this, it) }
                 clockCol.addView(date)
             }
             Ui.clockCard(this, clockCol)
@@ -216,7 +221,7 @@ class MainActivity : Activity() {
             Ui.clockCard(this, box)
             hero.addView(box, LinearLayout.LayoutParams(-2, -2))
             if (Prefs.showDate) {
-                bigDate = Ui.text(this, "", 22f, color = 0xF0FFFFFF.toInt())
+                bigDate = Ui.text(this, "", 22f * Prefs.clockScale).also { Ui.styleDate(this, it) }
                 hero.addView(bigDate, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(10f) })
             }
         }

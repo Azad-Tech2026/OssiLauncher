@@ -230,8 +230,7 @@ object Ui {
     }
 
     /** Applies the clock look chosen in Settings → Clock. */
-    fun styleClock(ctx: Context, tv: TextView) {
-        val color = Prefs.clockColor
+    fun styleClock(ctx: Context, tv: TextView, color: Int = Prefs.clockColor) {
         tv.paint.shader = null
         tv.setShadowLayer(0f, 0f, 0f, 0)
         tv.setTextColor(color)
@@ -254,6 +253,9 @@ object Ui {
             else -> tv.typeface = Fonts.light()
         }
     }
+
+    /** The date follows the clock's look, in its own colour (Settings → Clock & date). */
+    fun styleDate(ctx: Context, tv: TextView) = styleClock(ctx, tv, Prefs.dateColor)
 
     /** Glass card behind the clock (clock style 5). */
     fun clockCard(ctx: Context, v: View) {

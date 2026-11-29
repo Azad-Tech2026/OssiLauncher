@@ -39,6 +39,12 @@ object Prefs {
     val bigClock get() = int("clockPos", 0) == 1
     /** 0 light, 1 bold, 2 neon glow, 3 gradient, 4 digital, 5 glass card */
     val clockStyle get() = int("clockStyle", 0)
+    /** 0 = same as clock, 1 theme, 2 white, 3 gold, 4 silver */
+    val dateColor: Int get() = when (int("dateColor", 0)) {
+        1 -> accent; 2 -> 0xFFFFFFFF.toInt(); 3 -> 0xFFFFC857.toInt(); 4 -> 0xFFD7DEE8.toInt(); else -> clockColor
+    }
+    /** 0 weekday + month name, 1 numbers, 2 weekday + numbers, 3 day month-name year */
+    val dateFormat get() = int("dateFmt", 0)
     val clockColor: Int get() = when (int("clockColor", 0)) {
         1 -> 0xFFFFFFFF.toInt(); 2 -> 0xFFFFC857.toInt(); 3 -> 0xFFD7DEE8.toInt(); else -> accent
     }

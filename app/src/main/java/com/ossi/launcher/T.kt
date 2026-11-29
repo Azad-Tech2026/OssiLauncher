@@ -14,7 +14,7 @@ object T {
     }
 
     private val ar = mapOf(
-        "o_fit" to "عرض الصور", "v_fit_auto" to "تلقائي (الطولية كاملة)", "v_fit_fill" to "ملء الشاشة", "v_fit_whole" to "الصورة كاملة دايماً", "p_whole" to "كاملة", "p_fill" to "ملء الشاشة", "p_drag" to "اسحب الصورة لتختار الجزء اللي بيطلع", "adb_why" to "أمازون منعت التطبيقات تبعت أوامر للفاير ستيك من جوّاه، فلازم تنبعت مرة وحدة من اللابتوب أو الموبايل. بعدها بتضل شغالة.",
+        "o_dfmt" to "صيغة التاريخ", "o_dcolor" to "لون التاريخ", "v_df_names" to "اليوم واسم الشهر", "v_df_nums" to "أرقام (29/11/2026)", "v_df_daynums" to "اليوم وأرقام", "v_df_year" to "اسم الشهر والسنة", "v_dc_same" to "متل الساعة", "o_fit" to "عرض الصور", "v_fit_auto" to "تلقائي (الطولية كاملة)", "v_fit_fill" to "ملء الشاشة", "v_fit_whole" to "الصورة كاملة دايماً", "p_whole" to "كاملة", "p_fill" to "ملء الشاشة", "p_drag" to "اسحب الصورة لتختار الجزء اللي بيطلع", "adb_why" to "أمازون منعت التطبيقات تبعت أوامر للفاير ستيك من جوّاه، فلازم تنبعت مرة وحدة من اللابتوب أو الموبايل. بعدها بتضل شغالة.",
         "adb_pc_title" to "💻 من اللابتوب (الأسهل والأوثق)",
         "adb_pc_steps" to "1. نزّل «SDK Platform-Tools for Windows» من موقع Google الرسمي: developer.android.com/tools/releases/platform-tools\n2. نزّل ملف ossi-setup.bat من GitHub: github.com/azadiapk-tech/ossi-launcher ← tools\n3. حطّو بمجلد platform-tools وكبس عليه دبل كليك\n4. اكتب عنوان الفاير ستيك: %s\n5. عالتلفزيون اختار «دائماً» واكبس OK",
         "adb_phone_title" to "📱 أو من الموبايل (Squiffix أو أي تطبيق ADB):",
@@ -61,7 +61,7 @@ object T {
         "photos_hint" to "من الموبايل بتقدر تضيف صور، تحذفها، وتختار كل قديش تتبدّل.\nاضغط رجوع لما تخلص.",
         // settings
         "ls_title" to "إعدادات اللانشر", "ls_hint" to "OK أو ◀ ▶ لتغيير القيمة",
-        "sec_general" to "عام", "sec_clock" to "الساعة", "sec_theme" to "الثيم والشكل", "sec_home" to "الشاشة الرئيسية",
+        "sec_general" to "عام", "sec_clock" to "الساعة والتاريخ", "sec_theme" to "الثيم والشكل", "sec_home" to "الشاشة الرئيسية",
         "sec_photos" to "الصور", "sec_system" to "النظام",
         "o_lang" to "اللغة", "o_font" to "الخط", "o_text" to "حجم الخط",
         "o_c24" to "صيغة الساعة", "o_csec" to "الثواني", "o_csize" to "حجم الساعة", "o_date" to "التاريخ", "o_cpos" to "مكان الساعة",
@@ -91,7 +91,7 @@ object T {
     )
 
     private val de = mapOf(
-        "o_fit" to "Fotos anzeigen", "v_fit_auto" to "Automatisch (Hochformat ganz)", "v_fit_fill" to "Bildschirm füllen", "v_fit_whole" to "Immer ganzes Foto", "p_whole" to "Ganz", "p_fill" to "Füllen", "p_drag" to "Foto ziehen, um den Ausschnitt zu wählen", "adb_why" to "Amazon verbietet Apps, dem Fire TV selbst ADB-Befehle zu schicken. Sie müssen einmalig vom Laptop oder Handy kommen und bleiben danach aktiv.",
+        "o_dfmt" to "Datumsformat", "o_dcolor" to "Datumsfarbe", "v_df_names" to "Wochentag & Monatsname", "v_df_nums" to "Zahlen (29.11.2026)", "v_df_daynums" to "Wochentag & Zahlen", "v_df_year" to "Monatsname & Jahr", "v_dc_same" to "Wie die Uhr", "o_fit" to "Fotos anzeigen", "v_fit_auto" to "Automatisch (Hochformat ganz)", "v_fit_fill" to "Bildschirm füllen", "v_fit_whole" to "Immer ganzes Foto", "p_whole" to "Ganz", "p_fill" to "Füllen", "p_drag" to "Foto ziehen, um den Ausschnitt zu wählen", "adb_why" to "Amazon verbietet Apps, dem Fire TV selbst ADB-Befehle zu schicken. Sie müssen einmalig vom Laptop oder Handy kommen und bleiben danach aktiv.",
         "adb_pc_title" to "💻 Vom Laptop (am einfachsten)",
         "adb_pc_steps" to "1. «SDK Platform-Tools for Windows» von Google laden: developer.android.com/tools/releases/platform-tools\n2. ossi-setup.bat von GitHub laden: github.com/azadiapk-tech/ossi-launcher ← tools\n3. In den Ordner platform-tools legen und doppelklicken\n4. IP-Adresse des Fire TV eingeben: %s\n5. Am Fernseher «Immer erlauben» wählen und OK drücken",
         "adb_phone_title" to "📱 Oder vom Handy (Squiffix oder andere ADB-App):",
@@ -137,7 +137,7 @@ object T {
         "no_wifi" to "Keine WLAN-Verbindung", "photos_count" to "Fotos: %1\$d · Wechsel alle %2\$d Sekunden",
         "photos_hint" to "Am Handy kannst du Fotos hinzufügen, löschen und die Wechselzeit wählen.\nZurück drücken, wenn du fertig bist.",
         "ls_title" to "Launcher-Einstellungen", "ls_hint" to "OK oder ◀ ▶ zum Ändern",
-        "sec_general" to "Allgemein", "sec_clock" to "Uhr", "sec_theme" to "Design", "sec_home" to "Startbildschirm",
+        "sec_general" to "Allgemein", "sec_clock" to "Uhr & Datum", "sec_theme" to "Design", "sec_home" to "Startbildschirm",
         "sec_photos" to "Fotos", "sec_system" to "System",
         "o_lang" to "Sprache", "o_font" to "Schriftart", "o_text" to "Schriftgröße",
         "o_c24" to "Uhrformat", "o_csec" to "Sekunden", "o_csize" to "Uhrgröße", "o_date" to "Datum", "o_cpos" to "Uhr-Position",
@@ -166,7 +166,7 @@ object T {
     )
 
     private val en = mapOf(
-        "o_fit" to "Show photos", "v_fit_auto" to "Auto (portrait whole)", "v_fit_fill" to "Fill screen", "v_fit_whole" to "Always whole photo", "p_whole" to "Whole", "p_fill" to "Fill", "p_drag" to "Drag the photo to choose what shows", "adb_why" to "Amazon blocks apps from sending ADB commands to the Fire TV itself, so they must be sent once from a laptop or phone. They stay active afterwards.",
+        "o_dfmt" to "Date format", "o_dcolor" to "Date colour", "v_df_names" to "Weekday & month name", "v_df_nums" to "Numbers (29/11/2026)", "v_df_daynums" to "Weekday & numbers", "v_df_year" to "Month name & year", "v_dc_same" to "Same as clock", "o_fit" to "Show photos", "v_fit_auto" to "Auto (portrait whole)", "v_fit_fill" to "Fill screen", "v_fit_whole" to "Always whole photo", "p_whole" to "Whole", "p_fill" to "Fill", "p_drag" to "Drag the photo to choose what shows", "adb_why" to "Amazon blocks apps from sending ADB commands to the Fire TV itself, so they must be sent once from a laptop or phone. They stay active afterwards.",
         "adb_pc_title" to "💻 From a laptop (easiest)",
         "adb_pc_steps" to "1. Download «SDK Platform-Tools for Windows» from Google: developer.android.com/tools/releases/platform-tools\n2. Download ossi-setup.bat from GitHub: github.com/azadiapk-tech/ossi-launcher ← tools\n3. Put it in the platform-tools folder and double-click it\n4. Enter the Fire TV address: %s\n5. On the TV choose «Always allow» and press OK",
         "adb_phone_title" to "📱 Or from a phone (Squiffix or any ADB app):",
@@ -212,7 +212,7 @@ object T {
         "no_wifi" to "No Wi-Fi connection", "photos_count" to "Photos: %1\$d · changes every %2\$d seconds",
         "photos_hint" to "On your phone you can add and delete photos and choose how often they change.\nPress Back when you're done.",
         "ls_title" to "Launcher settings", "ls_hint" to "OK or ◀ ▶ to change",
-        "sec_general" to "General", "sec_clock" to "Clock", "sec_theme" to "Theme", "sec_home" to "Home screen",
+        "sec_general" to "General", "sec_clock" to "Clock & date", "sec_theme" to "Theme", "sec_home" to "Home screen",
         "sec_photos" to "Photos", "sec_system" to "System",
         "o_lang" to "Language", "o_font" to "Font", "o_text" to "Text size",
         "o_c24" to "Clock format", "o_csec" to "Seconds", "o_csize" to "Clock size", "o_date" to "Date", "o_cpos" to "Clock position",
