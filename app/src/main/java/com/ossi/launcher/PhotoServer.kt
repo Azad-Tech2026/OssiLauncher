@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URLDecoder
@@ -21,17 +22,35 @@ class PhotoServer(private val ctx: Context, private val onChange: () -> Unit) {
     private val pool = Executors.newFixedThreadPool(3)
     @Volatile private var running = false
 
-    fun start(port: Int = PORT) {
+    /**
+     * Starts listening (tries a few ports if one is busy) and reports the port that works,
+     * or null + the error, on a background thread.
+     */
+    fun start(onStatus: (Int?, String?) -> Unit) {
         if (running) return
         running = true
         Thread {
-            try {
-                val s = ServerSocket(port).also { server = it }
-                while (running) {
+            var sock: ServerSocket? = null
+            var err: String? = null
+            for (p in PORT..PORT + 5) {
+                try {
+                    sock = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(p)) }
+                    break
+                } catch (e: Throwable) { err = e.message ?: e.toString() }
+            }
+            val s = sock
+            if (s == null) { running = false; onStatus(null, err); return@Thread }
+            server = s
+            if (!running) { try { s.close() } catch (_: Throwable) {}; return@Thread }
+            onStatus(s.localPort, null)
+            while (running) {
+                try {
                     val c = s.accept()
                     pool.execute { handle(c) }
+                } catch (_: Throwable) {
+                    if (!running || s.isClosed) break
                 }
-            } catch (_: Throwable) { }
+            }
         }.apply { isDaemon = true; start() }
     }
 

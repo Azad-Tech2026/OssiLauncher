@@ -39,7 +39,6 @@ class MainActivity : Activity() {
     private var bigClock: TextView? = null
     private var bigDate: TextView? = null
     private var greeting: TextView? = null
-    private var heroBtn: TextView? = null
     private lateinit var dots: LinearLayout
     private lateinit var dock: LinearLayout
     private lateinit var updateChip: LinearLayout
@@ -97,7 +96,7 @@ class MainActivity : Activity() {
         root.addView(bgB, FrameLayout.LayoutParams(-1, -1))
         addShading()
 
-        root.addView(buildTopBar(), FrameLayout.LayoutParams(-1, dp(58f), Gravity.TOP))
+        root.addView(buildTopBar(), FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         root.addView(buildHero(), FrameLayout.LayoutParams(dp(520f), -2, Gravity.TOP or Gravity.START).apply {
             topMargin = dp(if (Prefs.bigClock) 100f else 120f); marginStart = dp(46f)
         })
@@ -151,24 +150,24 @@ class MainActivity : Activity() {
     private fun buildTopBar(): LinearLayout {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(34f), 0, dp(34f), 0)
+            gravity = Gravity.TOP
+            setPadding(dp(34f), dp(16f), dp(34f), 0)
         }
         val logo = Ui.text(this, "Ossi", 24f, bold = true, color = Ui.accent).apply {
             setShadowLayer(14f, 0f, 0f, Ui.MAGENTA)
             textDirection = View.TEXT_DIRECTION_LTR
         }
-        bar.addView(logo, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(34f) })
-        bar.addView(Ui.navChip(this, T.s("my_apps"), getDrawable(R.drawable.ic_apps)) {
+        bar.addView(logo, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(30f); topMargin = dp(6f) })
+        bar.addView(Ui.iconButton(this, T.s("my_apps"), getDrawable(R.drawable.ic_apps)) {
             startActivity(Intent(this, AllAppsActivity::class.java))
         })
-        bar.addView(Ui.navChip(this, T.s("photos"), getDrawable(R.drawable.ic_photo)) {
+        bar.addView(Ui.iconButton(this, T.s("photos"), getDrawable(R.drawable.ic_photo)) {
             startActivity(Intent(this, PhotosActivity::class.java))
         })
-        bar.addView(Ui.navChip(this, T.s("wifi"), getDrawable(R.drawable.ic_wifi)) {
+        bar.addView(Ui.iconButton(this, T.s("wifi"), getDrawable(R.drawable.ic_wifi)) {
             openSettings(Settings.ACTION_WIFI_SETTINGS)
         })
-        bar.addView(Ui.navChip(this, T.s("settings"), getDrawable(R.drawable.ic_settings)) {
+        bar.addView(Ui.iconButton(this, T.s("settings"), getDrawable(R.drawable.ic_settings)) {
             startActivity(Intent(this, SettingsActivity::class.java))
         })
         updateChip = Ui.navChip(this, T.s("update_new"), getDrawable(R.drawable.ic_update)) { onUpdateClicked() }.apply {
@@ -183,13 +182,13 @@ class MainActivity : Activity() {
         updateText = updateChip.getChildAt(1) as TextView
         updateText.setTextColor(0xFF0B1020.toInt()); updateText.setShadowLayer(0f, 0f, 0f, 0)
         updateText.typeface = Fonts.get(true)
-        bar.addView(updateChip)
+        bar.addView(updateChip, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6f); marginStart = dp(8f) })
 
         bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
 
         if (!Prefs.bigClock) {
             val clockCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-            clock = Ui.text(this, "", 28f * Prefs.clockScale).apply { typeface = Fonts.light() }
+            clock = Ui.text(this, "", 30f * Prefs.clockScale, color = Ui.accent).apply { typeface = Fonts.light() }
             clockCol.addView(clock)
             if (Prefs.showDate) {
                 date = Ui.text(this, "", 11.5f, color = 0xE0FFFFFF.toInt())
@@ -203,7 +202,7 @@ class MainActivity : Activity() {
     private fun buildHero(): LinearLayout {
         val hero = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         if (Prefs.bigClock) {
-            bigClock = Ui.text(this, "", 92f * Prefs.clockScale).apply { typeface = Fonts.light(); includeFontPadding = false }
+            bigClock = Ui.text(this, "", 92f * Prefs.clockScale, color = Ui.accent).apply { typeface = Fonts.light(); includeFontPadding = false }
             hero.addView(bigClock)
             if (Prefs.showDate) {
                 bigDate = Ui.text(this, "", 22f, color = 0xF0FFFFFF.toInt())
@@ -214,10 +213,6 @@ class MainActivity : Activity() {
             greeting = Ui.text(this, "", if (Prefs.bigClock) 26f else 44f, bold = true)
             hero.addView(greeting, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(8f) })
             if (!Prefs.bigClock) hero.addView(Ui.text(this, T.s("tagline"), 16f, color = 0xF0FFFFFF.toInt()))
-        }
-        if (Prefs.showHeroButton) {
-            heroBtn = Ui.heroButton(this, T.f("open_app", "Ossi TV")) { openMainApp() }
-            hero.addView(heroBtn, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(22f) })
         }
         return hero
     }
@@ -289,48 +284,99 @@ class MainActivity : Activity() {
 
     // ---------------- main app + dock ----------------
 
-    private fun mainAppPkg(): String? {
-        val apps = AppRepo.all(this)
-        return apps.firstOrNull { it.label.contains("ossi", true) || it.pkg.contains("ossi", true) }?.pkg
-            ?: AppRepo.pinned(this).firstOrNull()
-    }
-
-    private fun openMainApp() {
-        val pkg = mainAppPkg()
-        if (pkg == null) Ui.toast(this, T.f("not_installed", "Ossi TV"))
-        else AppRepo.launch(this, pkg)
-    }
-
     private fun buildDock() {
         dock.removeAllViews()
         for (pkg in AppRepo.pinned(this)) {
             val app = AppRepo.find(this, pkg) ?: continue
-            dock.addView(Ui.dockItem(this, app.label, app.icon ?: app.banner,
-                onClick = { AppRepo.launch(this, pkg) },
-                onMenu = { pinnedMenu(pkg) }))
+            val item = Ui.dockItem(this, app.label, app.icon ?: app.banner,
+                onClick = { if (moving == null) AppRepo.launch(this, pkg) })
+            item.tag = pkg
+            item.setOnLongClickListener { startMove(pkg); true }
+            item.setOnKeyListener { _, code, ev ->
+                if (code == KeyEvent.KEYCODE_MENU && ev.action == KeyEvent.ACTION_UP && moving == null) { appOptions(pkg); true } else false
+            }
+            dock.addView(item)
         }
         dock.addView(Ui.dockItem(this, T.s("add_app"), getDrawable(R.drawable.ic_add), tintIcon = true,
             onClick = { startActivity(Intent(this, AllAppsActivity::class.java).putExtra(AllAppsActivity.EXTRA_PICK, true)) }))
-        val mainApp = mainAppPkg()?.let { AppRepo.find(this, it) }
-        heroBtn?.text = T.f("open_app", mainApp?.label ?: "Ossi TV")
         builtVersion = AppRepo.version
     }
 
-    private fun pinnedMenu(pkg: String) {
+    // ---- move mode: long-press OK on an app, then ◀ ▶ to move it, OK to drop ----
+    private var moving: String? = null
+
+    private fun startMove(pkg: String) {
+        moving = pkg
+        markMoving()
+        Ui.toast(this, T.s("move_hint"))
+    }
+
+    private fun markMoving() {
+        for (i in 0 until dock.childCount) {
+            val v = dock.getChildAt(i)
+            val m = v.tag == moving
+            v.alpha = if (moving == null || m) 1f else 0.55f
+            v.animate().translationY(if (m) -dp(14f).toFloat() else 0f).setDuration(120).start()
+        }
+    }
+
+    private fun moveBy(d: Int) {
+        val pkg = moving ?: return
         val list = AppRepo.pinned(this)
-        val idx = list.indexOf(pkg)
-        if (idx < 0) return
-        val items = arrayOf(T.s("move_fwd"), T.s("move_back"), T.s("remove_home"))
+        val i = list.indexOf(pkg)
+        val j = i + d
+        if (i < 0 || j < 0 || j >= list.size) return
+        list.removeAt(i); list.add(j, pkg)
+        AppRepo.savePinned(this, list)
+        buildDock()
+        for (k in 0 until dock.childCount) if (dock.getChildAt(k).tag == pkg) { lastFocus = k; dock.getChildAt(k).requestFocus() }
+        markMoving()
+    }
+
+    private fun endMove() {
+        moving = null
+        markMoving()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (moving == null) return super.dispatchKeyEvent(event)
+        // While moving, the dock eats the arrow/OK/Back keys (incl. the release of the long-press).
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    val right = event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+                    // In RTL the list runs right-to-left, so "right" means an earlier position.
+                    moveBy(if (right xor Prefs.rtl) 1 else -1)
+                }
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BACK -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) endMove()
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    /** ☰ on an app in the dock: remove from dock / uninstall / cancel. */
+    private fun appOptions(pkg: String) {
+        val label = AppRepo.find(this, pkg)?.label ?: pkg
+        val items = arrayOf(T.s("remove_dock"), T.s("uninstall"), T.s("cancel"))
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(AppRepo.find(this, pkg)?.label ?: pkg)
+            .setTitle(label)
             .setItems(items) { _, which ->
                 when (which) {
-                    0 -> if (idx > 0) { list.removeAt(idx); list.add(idx - 1, pkg); lastFocus = idx - 1 }
-                    1 -> if (idx < list.size - 1) { list.removeAt(idx); list.add(idx + 1, pkg); lastFocus = idx + 1 }
-                    2 -> { list.removeAt(idx); lastFocus = 0 }
+                    0 -> {
+                        val list = AppRepo.pinned(this); list.remove(pkg)
+                        AppRepo.savePinned(this, list); lastFocus = 0
+                        buildDock(); restoreFocus()
+                    }
+                    1 -> try {
+                        startActivity(Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:$pkg"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (_: Throwable) { Ui.toast(this, T.s("app_cant_open")) }
                 }
-                AppRepo.savePinned(this, list)
-                buildDock(); restoreFocus()
             }.show()
     }
 

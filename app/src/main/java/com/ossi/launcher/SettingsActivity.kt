@@ -3,178 +3,256 @@ package com.ossi.launcher
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
-/** Launcher settings: language, font, clock, theme, home screen, photos, system. */
+/**
+ * Launcher settings with tabs at the side. Moving up/down over the tabs switches the
+ * panel instantly (no OK needed). Step into the panel to change values with ◀ ▶ or OK.
+ * Back in the panel returns to the tabs; Back on the tabs closes settings.
+ */
 class SettingsActivity : Activity() {
 
-    private class Row(val view: LinearLayout, val value: TextView, val refresh: () -> Unit)
+    private class Row(val view: View, val refresh: () -> Unit)
+    private class Tab(val titleKey: String, val icon: Int, val fill: () -> Unit)
 
+    private lateinit var tabViews: List<LinearLayout>
+    private lateinit var panelTitle: TextView
+    private lateinit var rowsBox: LinearLayout
+    private lateinit var scroll: ScrollView
     private val rows = ArrayList<Row>()
-    private lateinit var list: LinearLayout
+    private var current = -1
 
     private fun dp(v: Float) = Ui.dp(this, v)
+
+    private val tabs = listOf(
+        Tab("sec_general", R.drawable.ic_tune) { fillGeneral() },
+        Tab("sec_clock", R.drawable.ic_clock) { fillClock() },
+        Tab("sec_theme", R.drawable.ic_palette) { fillTheme() },
+        Tab("sec_home", R.drawable.ic_home) { fillHome() },
+        Tab("sec_photos", R.drawable.ic_photo) { fillPhotos() },
+        Tab("sec_system", R.drawable.ic_info) { fillSystem() },
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
-        build(savedInstanceState?.getInt("focus") ?: 0)
+        build(savedInstanceState?.getInt("tab") ?: 0, savedInstanceState?.getInt("row") ?: -1)
     }
 
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
-        out.putInt("focus", focusedIndex())
+        out.putInt("tab", current.coerceAtLeast(0))
+        out.putInt("row", focusedRow())
     }
 
     override fun onResume() {
         super.onResume()
-        rows.forEach { it.refresh() }   // e.g. Home-button status after returning from system settings
+        rows.forEach { it.refresh() }
     }
 
-    private fun focusedIndex(): Int = rows.indexOfFirst { it.view.hasFocus() }.coerceAtLeast(0)
+    private fun focusedRow(): Int = rows.indexOfFirst { it.view.hasFocus() }
 
-    private fun build(focus: Int) {
-        rows.clear()
+    // ---------------- layout ----------------
+
+    private fun build(tab: Int, row: Int) {
         val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF0B1020.toInt())
-            val p = dp(48f)
-            setPadding(p, dp(26f), p, 0)
+            orientation = LinearLayout.HORIZONTAL
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF0B1020.toInt(), 0xFF121833.toInt(), 0xFF0B1020.toInt()))
+            setPadding(dp(36f), dp(30f), dp(36f), dp(30f))
         }
         Ui.direction(page)
-        page.addView(Ui.text(this, T.s("ls_title"), 28f, bold = true))
-        page.addView(Ui.text(this, T.s("ls_hint"), 13f, color = 0x99FFFFFF.toInt()).apply {
-            setPadding(0, dp(4f), 0, dp(10f))
-        })
-        list = LinearLayout(this).apply {
+
+        // Tabs column
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(Ui.text(this, T.s("settings"), 28f, bold = true).apply { setPadding(dp(8f), 0, dp(8f), dp(18f)) })
+        tabViews = tabs.mapIndexed { i, t -> tabView(i, t).also { col.addView(it) } }
+        page.addView(col, LinearLayout.LayoutParams(dp(250f), -1))
+
+        // Panel
+        val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, dp(60f))
+            background = GradientDrawable().apply { cornerRadius = dp(22f).toFloat(); setColor(0x14FFFFFF) }
+            setPadding(dp(30f), dp(24f), dp(30f), 0)
         }
-        val scroll = ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false
-            addView(list)
-        }
-        page.addView(scroll, LinearLayout.LayoutParams(dp(620f), -1))
+        panelTitle = Ui.text(this, "", 24f, bold = true)
+        panel.addView(panelTitle)
+        panel.addView(Ui.text(this, T.s("ls_hint2"), 13f, color = 0x99FFFFFF.toInt()).apply { setPadding(0, dp(4f), 0, dp(14f)) })
+        rowsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4f), dp(4f), dp(4f), dp(40f)) }
+        scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false; addView(rowsBox) }
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        page.addView(panel, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(26f) })
+
         setContentView(page)
         Ui.hideSystemUi(page)
-
-        // ---------- General ----------
-        section("sec_general")
-        option("o_lang", "lang_idx", listOf("العربية", "Deutsch", "English"),
-            get = { Prefs.LANGS.indexOf(Prefs.lang).coerceAtLeast(0) },
-            set = { Prefs.lang = Prefs.LANGS[it]; recreateKeepingFocus() })
-        option("o_font", "font", listOf("v_system", "v_light", "v_mediumf", "v_condensed", "v_serif", "v_mono", "v_tajawal", "v_almarai", "v_amiri").map(T::s),
-            set = { Prefs.setInt("font", it); if (!Fonts.available(Prefs.font)) Ui.toast(this, T.s("font_missing")); recreateKeepingFocus() })
-        option("o_text", "textSize", sizes(), def = 1, set = { Prefs.setInt("textSize", it); recreateKeepingFocus() })
-
-        // ---------- Clock ----------
-        section("sec_clock")
-        option("o_c24", "clock24", listOf(T.s("v_24"), T.s("v_12")))
-        option("o_csec", "clockSec", listOf(T.s("v_no"), T.s("v_yes")))
-        option("o_csize", "clockSize", sizes(), def = 1)
-        option("o_date", "showDate", onOff())
-        option("o_cpos", "clockPos", listOf(T.s("v_top"), T.s("v_center")))
-
-        // ---------- Theme ----------
-        section("sec_theme")
-        option("o_accent", "accent", listOf("v_cyan", "v_gold", "v_green", "v_purple", "v_red", "v_white").map(T::s),
-            set = { Prefs.setInt("accent", it); recreateKeepingFocus() }, colorOf = { Prefs.ACCENTS[it] })
-        option("o_bg", "bg", listOf("v_night", "v_sunset", "v_ocean", "v_forest", "v_black").map(T::s))
-        option("o_istyle", "iconStyle", listOf("v_glass", "v_colored", "v_plain").map(T::s))
-        option("o_isize", "iconSize", sizes(), def = 1)
-        option("o_labels", "labels", onOff())
-
-        // ---------- Home ----------
-        section("sec_home")
-        option("o_greet", "greeting", onOff())
-        action("o_name", value = { Prefs.userName.ifBlank { T.s("v_none") } }) { editName() }
-        option("o_hero", "heroBtn", onOff())
-
-        // ---------- Photos ----------
-        section("sec_photos")
-        val secs = listOf(10, 20, 30, 60, 300)
-        option("o_interval", "interval_idx", secs.map { if (it < 60) T.f("v_sec", it) else T.f("v_min", it / 60) },
-            get = { secs.indexOf(Photos.intervalSec(this)).let { i -> if (i < 0) 1 else i } },
-            set = { Photos.setIntervalSec(this, secs[it]) })
-        option("o_order", "photoOrder", listOf(T.s("v_seq"), T.s("v_random")))
-        option("o_motion", "photoMotion", listOf(T.s("v_fade"), T.s("v_zoom")), def = 1)
-        option("o_dim", "dim", listOf(T.s("v_no"), T.s("v_weak"), T.s("v_medium")), def = 0)
-
-        // ---------- System ----------
-        section("sec_system")
-        action("o_home", value = { if (homeActive()) T.s("v_active") else T.s("v_inactive") }) {
-            if (!homeActive()) Ui.toast(this, T.s("inactive_help"))
-            open(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-        }
-        action("o_boot", value = { if (bootAllowed()) T.s("v_active") else T.s("v_inactive") }) {
-            if (!bootAllowed()) Ui.toast(this, T.s("inactive_help"))
-        }
-        action("o_sys", value = { T.s("v_open") }) { open(Settings.ACTION_SETTINGS) }
-        action("o_upd", value = { T.s("v_check") }) {
-            Updater.check(this, force = true) { rel ->
-                if (rel == null) Ui.toast(this, T.s("update_none"))
-                else { setResult(RESULT_OK); finish() }   // home screen shows the update button
-            }
-        }
-        action("o_ver", value = { Updater.installedName(this) }) { }
-
-        list.post {
-            val r = rows.getOrNull(focus) ?: rows.firstOrNull()
-            r?.view?.requestFocus()
+        current = -1
+        show(tab)
+        page.post {
+            if (row >= 0 && row < rows.size) rows[row].view.requestFocus() else tabViews[tab].requestFocus()
         }
     }
+
+    private fun tabView(i: Int, t: Tab): LinearLayout {
+        val v = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16f), dp(13f), dp(16f), dp(13f))
+            isFocusable = true; isClickable = true
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6f) }
+        }
+        val iv = ImageView(this).apply { setImageResource(t.icon); imageTintList = ColorStateList.valueOf(Ui.accent) }
+        v.addView(iv, LinearLayout.LayoutParams(dp(22f), dp(22f)).apply { marginEnd = dp(14f) })
+        v.addView(Ui.text(this, T.s(t.titleKey), 17f, bold = true))
+        v.setOnFocusChangeListener { _, has -> if (has) show(i); styleTabs() }
+        v.setOnClickListener { rows.firstOrNull()?.view?.requestFocus() }
+        return v
+    }
+
+    private fun styleTabs() {
+        tabViews.forEachIndexed { i, v ->
+            val focused = v.hasFocus()
+            val selected = i == current
+            v.background = GradientDrawable().apply {
+                cornerRadius = dp(14f).toFloat()
+                when {
+                    focused -> { setColor(0x33FFFFFF); setStroke(dp(2f), Ui.accent) }
+                    selected -> setColor((Ui.accent and 0x00FFFFFF) or 0x2E000000)
+                    else -> setColor(0x00000000)
+                }
+            }
+            v.animate().scaleX(if (focused) 1.04f else 1f).scaleY(if (focused) 1.04f else 1f).setDuration(100).start()
+        }
+    }
+
+    private fun show(i: Int) {
+        if (i == current) return
+        current = i
+        rows.clear()
+        rowsBox.removeAllViews()
+        panelTitle.text = T.s(tabs[i].titleKey)
+        tabs[i].fill()
+        scroll.scrollTo(0, 0)
+        if (::tabViews.isInitialized) styleTabs()
+    }
+
+    /** Rebuild everything (language/font/colour changed), keeping tab and row. */
+    private fun rebuild() {
+        val r = focusedRow()
+        build(current.coerceAtLeast(0), r)
+    }
+
+    // ---------------- tab contents ----------------
 
     private fun sizes() = listOf(T.s("v_small"), T.s("v_medium"), T.s("v_large"))
     private fun onOff() = listOf(T.s("v_on"), T.s("v_off"))
 
-    private fun recreateKeepingFocus() {
-        val f = focusedIndex()
-        list.removeAllViews()
-        build(f)
+    private fun fillGeneral() {
+        option("o_lang", listOf("العربية", "Deutsch", "English"),
+            get = { Prefs.LANGS.indexOf(Prefs.lang).coerceAtLeast(0) },
+            set = { Prefs.lang = Prefs.LANGS[it]; rebuild() })
+        option("o_font", listOf("v_system", "v_light", "v_mediumf", "v_condensed", "v_serif", "v_mono", "v_tajawal", "v_almarai", "v_amiri").map(T::s),
+            key = "font", set = { Prefs.setInt("font", it); if (!Fonts.available(Prefs.font)) Ui.toast(this, T.s("font_missing")); rebuild() })
+        option("o_text", sizes(), key = "textSize", def = 1, set = { Prefs.setInt("textSize", it); rebuild() })
     }
 
-    private fun section(key: String) {
-        list.addView(Ui.text(this, T.s(key), 14f, bold = true, color = Ui.accent).apply {
-            setPadding(dp(6f), dp(18f), dp(6f), dp(6f))
-            letterSpacing = 0.05f
-        })
+    private fun fillClock() {
+        option("o_c24", listOf(T.s("v_24"), T.s("v_12")), key = "clock24")
+        option("o_csec", listOf(T.s("v_no"), T.s("v_yes")), key = "clockSec")
+        option("o_csize", sizes(), key = "clockSize", def = 1)
+        option("o_date", onOff(), key = "showDate")
+        option("o_cpos", listOf(T.s("v_top"), T.s("v_center")), key = "clockPos")
     }
+
+    private fun fillTheme() {
+        option("o_accent", listOf("v_cyan", "v_gold", "v_green", "v_purple", "v_red", "v_white").map(T::s),
+            key = "accent", set = { Prefs.setInt("accent", it); rebuild() }, colorOf = { Prefs.ACCENTS[it] })
+        option("o_bg", listOf("v_night", "v_sunset", "v_ocean", "v_forest", "v_black").map(T::s), key = "bg")
+        option("o_istyle", listOf("v_glass", "v_colored", "v_plain").map(T::s), key = "iconStyle")
+        option("o_isize", sizes(), key = "iconSize", def = 1)
+        option("o_labels", onOff(), key = "labels")
+    }
+
+    private fun fillHome() {
+        option("o_greet", onOff(), key = "greeting")
+        action("o_name", value = { Prefs.userName.ifBlank { T.s("v_none") } }) { editName() }
+    }
+
+    private fun fillPhotos() {
+        val secs = listOf(10, 20, 30, 60, 300)
+        option("o_interval", secs.map { if (it < 60) T.f("v_sec", it) else T.f("v_min", it / 60) },
+            get = { secs.indexOf(Photos.intervalSec(this)).let { i -> if (i < 0) 1 else i } },
+            set = { Photos.setIntervalSec(this, secs[it]) })
+        option("o_order", listOf(T.s("v_seq"), T.s("v_random")), key = "photoOrder")
+        option("o_motion", listOf(T.s("v_fade"), T.s("v_zoom")), key = "photoMotion", def = 1)
+        option("o_dim", listOf(T.s("v_no"), T.s("v_weak"), T.s("v_medium")), key = "dim")
+        action("photos", value = { T.s("v_open") }) { startActivity(Intent(this, PhotosActivity::class.java)) }
+    }
+
+    private fun fillSystem() {
+        action("o_home", value = { if (homeActive()) T.s("v_active") else T.s("v_inactive") }) {
+            if (!homeActive()) Ui.toast(this, T.s("inactive_help"))
+            open(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        }
+        action("o_boot", value = { if (Settings.canDrawOverlays(this)) T.s("v_active") else T.s("v_inactive") }) {
+            if (!Settings.canDrawOverlays(this)) Ui.toast(this, T.s("inactive_help"))
+        }
+        action("o_sys", value = { T.s("v_open") }) { open(Settings.ACTION_SETTINGS) }
+        action("o_upd", value = { T.s("v_check") }) {
+            Updater.check(this, force = true) { rel ->
+                if (rel == null) Ui.toast(this, T.s("update_none")) else finish()   // home shows the update button
+            }
+        }
+        action("o_ver", value = { Updater.installedName(this) }) { }
+    }
+
+    // ---------------- rows ----------------
 
     private fun rowView(titleKey: String): Pair<LinearLayout, TextView> {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16f), dp(11f), dp(16f), dp(11f))
+            setPadding(dp(18f), dp(13f), dp(18f), dp(13f))
             isFocusable = true; isClickable = true
         }
         fun bg(f: Boolean) = GradientDrawable().apply {
-            cornerRadius = dp(12f).toFloat()
-            setColor(if (f) 0x33FFFFFF else 0x14FFFFFF)
+            cornerRadius = dp(14f).toFloat()
+            setColor(if (f) 0x2EFFFFFF else 0x0FFFFFFF)
             if (f) setStroke(dp(2f), Ui.accent)
         }
         row.background = bg(false)
-        row.setOnFocusChangeListener { v, has -> v.background = bg(has) }
-        row.addView(Ui.text(this, T.s(titleKey), 16f), LinearLayout.LayoutParams(0, -2, 1f))
-        val value = Ui.text(this, "", 16f, bold = true)
+        row.setOnFocusChangeListener { v, has ->
+            v.background = bg(has)
+            if (has) styleTabs()
+        }
+        row.addView(Ui.text(this, T.s(titleKey), 17f), LinearLayout.LayoutParams(0, -2, 1f))
+        val value = Ui.text(this, "", 17f, bold = true)
         row.addView(value)
-        list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6f) })
+        // Back inside the panel -> return to the active tab.
+        row.setOnKeyListener { _, code, ev ->
+            if (code == KeyEvent.KEYCODE_BACK && ev.action == KeyEvent.ACTION_DOWN) { tabViews[current].requestFocus(); true } else false
+        }
+        rowsBox.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8f) })
         return row to value
     }
 
-    /** A setting with a fixed list of choices. OK / → = next, ← = previous. */
+    /** A setting with a fixed list of choices: ◀ ▶ change it, OK = next. */
     private fun option(
-        titleKey: String, prefKey: String, labels: List<String>, def: Int = 0,
-        get: () -> Int = { Prefs.int(prefKey, def).coerceIn(0, labels.size - 1) },
-        set: (Int) -> Unit = { Prefs.setInt(prefKey, it) },
+        titleKey: String, labels: List<String>, key: String = "", def: Int = 0,
+        get: () -> Int = { Prefs.int(key, def).coerceIn(0, labels.size - 1) },
+        set: (Int) -> Unit = { Prefs.setInt(key, it) },
         colorOf: ((Int) -> Int)? = null,
     ) {
         val (row, value) = rowView(titleKey)
@@ -185,9 +263,8 @@ class SettingsActivity : Activity() {
         }
         refresh()
         fun step(d: Int) {
-            val n = (get() + d + labels.size) % labels.size
-            set(n)
-            if (rows.isNotEmpty() && row.isAttachedToWindow) refresh()
+            set((get() + d + labels.size) % labels.size)
+            if (row.isAttachedToWindow) refresh()
         }
         row.setOnClickListener { step(1) }
         row.setOnKeyListener { _, code, ev ->
@@ -195,10 +272,11 @@ class SettingsActivity : Activity() {
             when (code) {
                 KeyEvent.KEYCODE_DPAD_RIGHT -> { step(if (Prefs.rtl) -1 else 1); true }
                 KeyEvent.KEYCODE_DPAD_LEFT -> { step(if (Prefs.rtl) 1 else -1); true }
+                KeyEvent.KEYCODE_BACK -> { tabViews[current].requestFocus(); true }
                 else -> false
             }
         }
-        rows += Row(row, value, refresh)
+        rows += Row(row, refresh)
     }
 
     private fun action(titleKey: String, value: () -> String, onOk: () -> Unit) {
@@ -206,7 +284,7 @@ class SettingsActivity : Activity() {
         val refresh = { tv.text = value() }
         refresh()
         row.setOnClickListener { onOk(); refresh() }
-        rows += Row(row, tv, refresh)
+        rows += Row(row, refresh)
     }
 
     private fun editName() {
@@ -218,7 +296,7 @@ class SettingsActivity : Activity() {
         }
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(T.s("o_name"))
-            .setView(input)
+            .setView(FrameLayout(this).apply { setPadding(dp(20f), dp(8f), dp(20f), 0); addView(input) })
             .setPositiveButton(T.s("save")) { _, _ -> Prefs.userName = input.text.toString(); rows.forEach { it.refresh() } }
             .setNegativeButton(T.s("cancel"), null)
             .show()
@@ -229,11 +307,8 @@ class SettingsActivity : Activity() {
             ?.contains(packageName) == true
     } catch (_: Throwable) { false }
 
-    private fun bootAllowed(): Boolean = Settings.canDrawOverlays(this)
-
     private fun open(action: String) {
         try { startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: Throwable) { Ui.toast(this, T.s("settings_cant")) }
     }
-
 }

@@ -123,6 +123,41 @@ object Ui {
         return chip
     }
 
+    /** Round icon button for the top bar; its name appears under it only while focused. */
+    fun iconButton(ctx: Context, label: String, icon: Drawable?, onClick: () -> Unit): LinearLayout {
+        val col = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            isFocusable = true; isClickable = true
+            clipChildren = false
+            contentDescription = label
+            layoutParams = LinearLayout.LayoutParams(dp(ctx, 76f), -2)
+        }
+        val circle = FrameLayout(ctx)
+        fun bg(f: Boolean) = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(if (f) 0xFF2A3352.toInt() else 0xFF1A2036.toInt())
+            setStroke(dp(ctx, if (f) 2.5f else 1f), if (f) accent else 0x33FFFFFF)
+        }
+        circle.background = bg(false)
+        circle.elevation = dp(ctx, 4f).toFloat()
+        val iv = ImageView(ctx).apply { setImageDrawable(icon); tint(this, accent) }
+        circle.addView(iv, FrameLayout.LayoutParams(dp(ctx, 22f), dp(ctx, 22f), Gravity.CENTER))
+        col.addView(circle, LinearLayout.LayoutParams(dp(ctx, 46f), dp(ctx, 46f)))
+        val tv = text(ctx, label, 12f, bold = true).apply {
+            visibility = View.INVISIBLE; maxLines = 1; gravity = Gravity.CENTER
+            setPadding(0, dp(ctx, 5f), 0, 0)
+        }
+        col.addView(tv, LinearLayout.LayoutParams(-2, -2))
+        col.setOnFocusChangeListener { _, has ->
+            circle.background = bg(has)
+            circle.animate().scaleX(if (has) 1.12f else 1f).scaleY(if (has) 1.12f else 1f).setDuration(110).start()
+            tv.visibility = if (has) View.VISIBLE else View.INVISIBLE
+        }
+        col.setOnClickListener { onClick() }
+        return col
+    }
+
     /** Big gradient pill button (hero). */
     fun heroButton(ctx: Context, label: String, onClick: () -> Unit): TextView {
         val tv = text(ctx, label, 16f, bold = true).apply {

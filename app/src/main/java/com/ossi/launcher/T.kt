@@ -14,6 +14,10 @@ object T {
     }
 
     private val ar = mapOf(
+        "ls_hint2" to "◀ ▶ لتغيير القيمة · رجوع للتبويبات", "move_hint" to "◀ ▶ لتحريك التطبيق · OK للتثبيت",
+        "uninstall" to "إلغاء التثبيت", "remove_dock" to "إزالة من الشريط",
+        "srv_ok" to "✓ جاهز لاستقبال الصور", "srv_err" to "✗ ما قدرت شغّل خدمة الصور: %s",
+        "srv_tip" to "إذا الموبايل قال الموقع مو متاح: اكتب العنوان كامل مع http:// وتأكد إنو الموبايل على الواي فاي مو على بيانات الجوال.",
         "my_apps" to "تطبيقاتي", "photos" to "صوري", "wifi" to "واي فاي", "settings" to "الإعدادات",
         "update_new" to "تحديث جديد", "update_dl" to "عم ينزل %d%%", "update_dl0" to "عم ينزل…", "update_install" to "ثبّت التحديث",
         "tagline" to "صورك وتطبيقاتك المفضّلة بمكان واحد.", "open_app" to "▶  افتح %s",
@@ -65,6 +69,10 @@ object T {
     )
 
     private val de = mapOf(
+        "ls_hint2" to "◀ ▶ zum Ändern · Zurück zu den Tabs", "move_hint" to "◀ ▶ zum Verschieben · OK zum Bestätigen",
+        "uninstall" to "Deinstallieren", "remove_dock" to "Aus der Leiste entfernen",
+        "srv_ok" to "✓ Bereit für Fotos", "srv_err" to "✗ Fotodienst konnte nicht starten: %s",
+        "srv_tip" to "Wenn das Handy die Seite nicht öffnet: Adresse komplett mit http:// eingeben und prüfen, dass das Handy im WLAN ist (nicht mobile Daten).",
         "my_apps" to "Meine Apps", "photos" to "Fotos", "wifi" to "WLAN", "settings" to "Einstellungen",
         "update_new" to "Update verfügbar", "update_dl" to "Lädt %d%%", "update_dl0" to "Lädt…", "update_install" to "Update installieren",
         "tagline" to "Deine Fotos und Lieblings-Apps an einem Ort.", "open_app" to "▶  %s öffnen",
@@ -114,6 +122,10 @@ object T {
     )
 
     private val en = mapOf(
+        "ls_hint2" to "◀ ▶ to change · Back to tabs", "move_hint" to "◀ ▶ to move · OK to confirm",
+        "uninstall" to "Uninstall", "remove_dock" to "Remove from dock",
+        "srv_ok" to "✓ Ready for photos", "srv_err" to "✗ Couldn't start photo service: %s",
+        "srv_tip" to "If your phone can't open the page: type the full address with http:// and make sure the phone is on Wi-Fi, not mobile data.",
         "my_apps" to "My apps", "photos" to "Photos", "wifi" to "Wi-Fi", "settings" to "Settings",
         "update_new" to "Update available", "update_dl" to "Downloading %d%%", "update_dl0" to "Downloading…", "update_install" to "Install update",
         "tagline" to "Your photos and favourite apps in one place.", "open_app" to "▶  Open %s",
