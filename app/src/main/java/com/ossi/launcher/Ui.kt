@@ -45,8 +45,8 @@ object Ui {
         label: String,
         banner: Drawable?,
         icon: Drawable?,
-        widthDp: Float = 240f,
-        heightDp: Float = 135f,
+        widthDp: Float = 132f,
+        heightDp: Float = 74f,
         onClick: () -> Unit,
         onMenu: (() -> Unit)? = null,
     ): FrameLayout {
@@ -54,7 +54,7 @@ object Ui {
         val h = dp(ctx, heightDp)
         val frame = FrameLayout(ctx)
         frame.layoutParams = LinearLayout.LayoutParams(w, h).apply {
-            val m = dp(ctx, 10f); setMargins(m, m, m, m)
+            val m = dp(ctx, 7f); setMargins(m, m, m, m)
         }
         frame.background = tileBg(ctx, false)
         frame.isFocusable = true
@@ -83,10 +83,10 @@ object Ui {
             }
             val s = dp(ctx, heightDp * 0.42f)
             col.addView(iv, LinearLayout.LayoutParams(s, s))
-            val tv = text(ctx, label, 15f, bold = true).apply {
+            val tv = text(ctx, label, 12f, bold = true).apply {
                 gravity = Gravity.CENTER
                 maxLines = 1
-                setPadding(dp(ctx, 8f), dp(ctx, 8f), dp(ctx, 8f), 0)
+                setPadding(dp(ctx, 4f), dp(ctx, 4f), dp(ctx, 4f), 0)
             }
             col.addView(tv, LinearLayout.LayoutParams(-1, -2))
             frame.addView(col, FrameLayout.LayoutParams(-1, -1))

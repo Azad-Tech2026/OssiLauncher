@@ -34,7 +34,7 @@ class AllAppsActivity : Activity() {
         for (app in AppRepo.all(this)) {
             val pinned = AppRepo.isPinned(this, app.pkg)
             val label = if (pinned) "★ " + app.label else app.label
-            val t = Ui.tile(this, label, app.banner, app.icon, 210f, 118f,
+            val t = Ui.tile(this, label, app.banner, app.icon, 150f, 84f,
                 onClick = { AppRepo.launch(ctx, app.pkg) },
                 onMenu = {
                     val now = AppRepo.togglePin(ctx, app.pkg)

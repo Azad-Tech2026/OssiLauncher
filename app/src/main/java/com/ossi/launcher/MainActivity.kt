@@ -84,11 +84,11 @@ class MainActivity : Activity() {
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            val p = Ui.dp(this@MainActivity, 48f)
-            setPadding(p, Ui.dp(this@MainActivity, 32f), p, 0)
+            val p = Ui.dp(this@MainActivity, 36f)
+            setPadding(p, Ui.dp(this@MainActivity, 24f), p, 0)
         }
-        clock = Ui.text(this, "", 64f, bold = true)
-        date = Ui.text(this, "", 22f, color = 0xDDFFFFFF.toInt())
+        clock = Ui.text(this, "", 56f, bold = true)
+        date = Ui.text(this, "", 18f, color = 0xDDFFFFFF.toInt())
         top.addView(clock); top.addView(date)
         root.addView(top, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
 
@@ -102,12 +102,12 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             clipChildren = false
             clipToPadding = false
-            val p = Ui.dp(this@MainActivity, 40f)
-            setPadding(p, Ui.dp(this@MainActivity, 20f), p, Ui.dp(this@MainActivity, 20f))
+            val p = Ui.dp(this@MainActivity, 24f)
+            setPadding(p, Ui.dp(this@MainActivity, 14f), p, Ui.dp(this@MainActivity, 14f))
         }
         scroller.addView(row)
         root.addView(scroller, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
-            bottomMargin = Ui.dp(this@MainActivity, 36f)
+            bottomMargin = Ui.dp(this@MainActivity, 24f)
         })
 
         setContentView(root)
