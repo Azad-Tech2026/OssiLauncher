@@ -18,7 +18,7 @@ jobs:
         run: |
           echo "VERSION_CODE=$(( ($(date +%s) - 1767225600) / 60 ))" >> $GITHUB_ENV
           # Simple numbering for people: 1.1.1, 1.1.2, 1.1.3 … (versionCode above keeps updates working).
-          echo "VERSION_NAME=1.1.$(( ${{ github.run_number }} - 7 ))" >> $GITHUB_ENV
+          echo "VERSION_NAME=1.1.$(( ${{ github.run_number }} + 7 ))" >> $GITHUB_ENV
 
       - uses: actions/setup-java@v4
         with:
