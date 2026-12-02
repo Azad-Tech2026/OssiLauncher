@@ -6,7 +6,7 @@
 آخر نسخة دايماً على هالرابط (بينفع بتطبيق Downloader):
 
 ```
-https://github.com/azadiapk-tech/ossi-launcher/releases/latest/download/OssiLauncher.apk
+https://github.com/Azad-Tech2026/OssiLauncher/releases/latest/download/OssiLauncher.apk
 ```
 
 ## أول تشغيل (مرة وحدة بس، عن طريق ADB)

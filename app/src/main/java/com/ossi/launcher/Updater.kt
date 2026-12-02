@@ -24,7 +24,7 @@ import java.net.URL
  * than the installed version, the APK is downloaded and the installer is opened.
  */
 object Updater {
-    const val REPO = "azadiapk-tech/ossi-launcher"
+    const val REPO = "Azad-Tech2026/OssiLauncher"
     private const val PREFS = "ossi"
     private val main = Handler(Looper.getMainLooper())
 
