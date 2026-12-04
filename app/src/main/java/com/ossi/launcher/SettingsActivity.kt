@@ -185,6 +185,8 @@ class SettingsActivity : Activity() {
             colorOf = { i -> intArrayOf(Ui.accent, 0xFFFFFFFF.toInt(), 0xFFFFC857.toInt(), 0xFFD7DEE8.toInt())[i] })
         option("o_csize", sizes(), key = "clockSize", def = 1)
         option("o_date", onOff(), key = "showDate")
+        option("o_dsize", sizes(), key = "dateSize")
+        option("o_dalign", listOf(T.s("v_da_side"), T.s("v_da_center")), key = "dateAlign")
         option("o_dfmt", listOf("v_df_names", "v_df_nums", "v_df_daynums", "v_df_year").map(T::s), key = "dateFmt")
         option("o_dcolor", listOf("v_dc_same", "v_accentc", "v_white", "v_gold", "v_silver").map(T::s), key = "dateColor",
             colorOf = { i -> intArrayOf(Prefs.clockColor, Ui.accent, 0xFFFFFFFF.toInt(), 0xFFFFC857.toInt(), 0xFFD7DEE8.toInt())[i] })
@@ -206,13 +208,14 @@ class SettingsActivity : Activity() {
     }
 
     private fun fillPhotos() {
-        val secs = listOf(5, 10, 20, 30, 60, 300)
-        option("o_interval", secs.map { if (it < 60) T.f("v_sec", it) else T.f("v_min", it / 60) },
-            get = { secs.indexOf(Photos.intervalSec(this)).let { i -> if (i < 0) 2 else i } },
-            set = { Photos.setIntervalSec(this, secs[it]) })
+        val secs = Photos.INTERVALS
+        option("o_interval", secs.map { if (it == 0) T.s("v_fixed") else T.f("v_sec", it) },
+            get = { secs.indexOf(Photos.intervalSec(this)).coerceAtLeast(0) },
+            set = { Photos.setIntervalSec(this, secs[it]); Prefs.setInt("_ivTouch", Prefs.int("_ivTouch", 0) + 1) })
         option("o_fit", listOf(T.s("v_fit_auto"), T.s("v_fit_fill"), T.s("v_fit_whole")), key = "photoFit")
         option("o_order", listOf(T.s("v_seq"), T.s("v_random")), key = "photoOrder")
-        option("o_motion", listOf(T.s("v_fade"), T.s("v_zoom")), key = "photoMotion", def = 1)
+        option("o_motion", listOf("v_fade", "v_zoom", "v_zoomout", "v_pan", "v_slide", "v_mix").map(T::s), key = "photoMotion", def = 1)
+        option("o_counter", onOff(), key = "photoCounter")
         option("o_dim", listOf(T.s("v_no"), T.s("v_weak"), T.s("v_medium")), key = "dim")
         action("photos", value = { T.s("v_open") }) { startActivity(Intent(this, PhotosActivity::class.java)) }
     }
@@ -313,6 +316,7 @@ class SettingsActivity : Activity() {
     } catch (_: Throwable) { false }
 
     private fun open(action: String) {
+        HomeWatchService.pause()
         try { startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: Throwable) { Ui.toast(this, T.s("settings_cant")) }
     }

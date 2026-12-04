@@ -107,27 +107,55 @@ class PhotoServer(private val ctx: Context, private val onChange: () -> Unit, pr
                         val f = if (n == null) null else File(Photos.dir(ctx), n)
                         if (f != null && f.isFile) sendFile(out, f) else send(out, 404, "text/plain", "no".toByteArray())
                     }
+                    method == "GET" && path == "/orig" -> {
+                        // The untouched photo for editing again (older photos: the photo itself).
+                        val n = Photos.safeName(query["n"])
+                        val o = if (n == null) null else File(Photos.origDir(ctx), n)
+                        val f = if (o != null && o.isFile) o else if (n == null) null else File(Photos.dir(ctx), n)
+                        if (f != null && f.isFile) sendFile(out, f) else send(out, 404, "text/plain", "no".toByteArray())
+                    }
+                    method == "GET" && path == "/meta" -> {
+                        val n = Photos.safeName(query["n"])
+                        val m = if (n == null) null else File(Photos.origDir(ctx), n.removeSuffix(".jpg") + ".json")
+                        val hasOrig = n != null && File(Photos.origDir(ctx), n).isFile
+                        val body = if (m != null && m.isFile && hasOrig) m.readText() else "{}"
+                        send(out, 200, "application/json", body.toByteArray())
+                    }
                     method == "POST" && path == "/upload" -> {
+                        // Finished 1920×1080 photo. ?old=<name> replaces an edited photo (keeps its place in the order).
                         if (len <= 0 || len > MAX_UPLOAD) { send(out, 413, "text/plain", "too big".toByteArray()); return }
-                        val name = "p_" + System.currentTimeMillis() + "_" + (1000..9999).random() + ".jpg"
+                        val old = Photos.safeName(query["old"])?.takeIf { File(Photos.dir(ctx), it).isFile }
+                        val stamp = System.currentTimeMillis()
+                        val name = if (old != null) old.removeSuffix(".jpg").replace(Regex("_e\\d+$"), "") + "_e$stamp.jpg"
+                                   else "p_" + stamp + "_" + (1000..9999).random() + ".jpg"
                         val tmp = File(Photos.dir(ctx), "$name.part")
-                        tmp.outputStream().use { fo ->
-                            val buf = ByteArray(64 * 1024)
-                            var left = len
-                            while (left > 0) {
-                                val r = inp.read(buf, 0, minOf(buf.size, left))
-                                if (r < 0) break
-                                fo.write(buf, 0, r); left -= r
-                            }
-                            if (left != 0) { tmp.delete(); send(out, 400, "text/plain", "short".toByteArray()); return }
+                        if (!receive(inp, tmp, len)) { send(out, 400, "text/plain", "short".toByteArray()); return }
+                        val od = Photos.origDir(ctx)
+                        if (old != null) {
+                            // Keep the original: move it to the new name; older photos without one keep the old photo as original.
+                            val oldOrig = File(od, old)
+                            if (oldOrig.isFile) oldOrig.renameTo(File(od, name)) else File(Photos.dir(ctx), old).renameTo(File(od, name))
+                            Photos.delete(ctx, old)
                         }
+                        writeMeta(File(od, name.removeSuffix(".jpg") + ".json"), query)
                         tmp.renameTo(File(Photos.dir(ctx), name))
                         onChange()
+                        send(out, 200, "application/json", "{\"ok\":true,\"n\":\"$name\"}".toByteArray())
+                    }
+                    method == "POST" && path == "/orig" -> {
+                        // Original (shrunk) photo for a new upload, so it can be edited again later.
+                        val n = Photos.safeName(query["n"])
+                        if (n == null || !File(Photos.dir(ctx), n).isFile || len <= 0 || len > MAX_UPLOAD) {
+                            send(out, 400, "text/plain", "bad".toByteArray()); return
+                        }
+                        val tmp = File(Photos.origDir(ctx), "$n.part")
+                        if (!receive(inp, tmp, len)) { send(out, 400, "text/plain", "short".toByteArray()); return }
+                        tmp.renameTo(File(Photos.origDir(ctx), n))
                         send(out, 200, "application/json", "{\"ok\":true}".toByteArray())
                     }
                     method == "POST" && path == "/delete" -> {
                         val n = Photos.safeName(query["n"])
-                        if (n != null) File(Photos.dir(ctx), n).delete()
+                        if (n != null) Photos.delete(ctx, n)
                         onChange()
                         send(out, 200, "application/json", "{\"ok\":true}".toByteArray())
                     }
@@ -140,6 +168,28 @@ class PhotoServer(private val ctx: Context, private val onChange: () -> Unit, pr
                 }
             } catch (_: Throwable) { }
         }
+    }
+
+    private fun receive(inp: InputStream, tmp: File, len: Int): Boolean {
+        tmp.outputStream().use { fo ->
+            val buf = ByteArray(64 * 1024)
+            var left = len
+            while (left > 0) {
+                val r = inp.read(buf, 0, minOf(buf.size, left))
+                if (r < 0) break
+                fo.write(buf, 0, r); left -= r
+            }
+            if (left != 0) { tmp.delete(); return false }
+        }
+        return true
+    }
+
+    /** Crop settings from the phone editor: zoom and centre position. Numbers only. */
+    private fun writeMeta(f: File, q: Map<String, String>) {
+        val z = q["z"]?.toDoubleOrNull() ?: return
+        val x = q["x"]?.toDoubleOrNull() ?: return
+        val y = q["y"]?.toDoubleOrNull() ?: return
+        try { f.writeText("{\"z\":$z,\"x\":$x,\"y\":$y}") } catch (_: Throwable) {}
     }
 
     private fun parseQuery(q: String): Map<String, String> =
@@ -179,10 +229,10 @@ class PhotoServer(private val ctx: Context, private val onChange: () -> Unit, pr
 
         private val PAGE = """
 <!doctype html><html lang="__LANG__" dir="__DIR__"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>Ossi Launcher</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#070b1a;color:#fff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;font-family:system-ui,sans-serif;background:#070b1a;color:#fff}
 header{padding:20px 16px;background:linear-gradient(135deg,#00e5ff33,#ff2bd633)}
 h1{margin:0;font-size:21px}h2{font-size:17px;margin:22px 2px 10px;display:flex;justify-content:space-between;align-items:center}
 p{margin:6px 0 0;opacity:.8;font-size:14px}
@@ -197,22 +247,26 @@ input[type=file]{display:none}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .item{position:relative;border-radius:12px;overflow:hidden;aspect-ratio:16/9;background:#1a1d26}
 .item img{width:100%;height:100%;object-fit:cover;display:block}
-.item button{position:absolute;top:6px;inset-inline-end:6px;border:0;border-radius:50%;width:30px;height:30px;background:#000b;color:#fff;font-size:16px}
-.item.ok::after{content:'✓';position:absolute;bottom:6px;inset-inline-start:8px;color:#3ddc84;font-weight:700;font-size:20px}
-.item.bad::after{content:'✗';position:absolute;bottom:6px;inset-inline-start:8px;color:#ff5370;font-weight:700;font-size:20px}
-.row{display:flex;gap:10px;align-items:center;margin:8px 2px}
+.item span{position:absolute;bottom:5px;inset-inline-end:6px;background:#000a;border-radius:10px;padding:2px 7px;font-size:12px}
 .sel{display:flex;flex-direction:column;gap:14px}
 .ed{background:#141a30;border-radius:16px;padding:8px;position:relative}
-.ed canvas{width:100%;aspect-ratio:16/9;border-radius:12px;display:block;touch-action:none;background:#000}
-.ed .x{position:absolute;top:14px;inset-inline-end:14px;border:0;border-radius:50%;width:32px;height:32px;background:#000b;color:#fff;font-size:16px}
-.modes{display:flex;gap:8px;margin-top:8px}.modes button{flex:1;padding:10px;border-radius:12px;border:1px solid #ffffff33;background:#1c2340;color:#fff;font-size:15px;font-family:inherit}
-.modes button.on{background:#00b8d4;border-color:#00e5ff;color:#071022;font-weight:700}
+.frame{position:relative;border-radius:10px;overflow:hidden;outline:2px solid #00e5ff;outline-offset:-2px}
+.frame canvas{width:100%;aspect-ratio:16/9;display:block;touch-action:none;background:#000}
+.frame b{position:absolute;top:6px;inset-inline-start:8px;font-size:11px;background:#000a;padding:2px 7px;border-radius:8px;font-weight:400;pointer-events:none}
+.tools{display:flex;gap:6px;margin-top:8px}
+.tools button{flex:1;padding:11px 4px;border-radius:12px;border:1px solid #ffffff33;background:#1c2340;color:#fff;font-size:15px;font-family:inherit}
+.tools button.z{flex:0 0 48px;font-size:22px;padding:6px 0}
+.tools button.x{flex:0 0 48px;background:#3a1622;border-color:#ff537066}
 .hint{font-size:12px;opacity:.65;margin-top:6px}
-.ed.ok::after{content:'✓';position:absolute;bottom:58px;inset-inline-start:18px;color:#3ddc84;font-weight:700;font-size:26px}
-.ed.bad::after{content:'✗';position:absolute;bottom:58px;inset-inline-start:18px;color:#ff5370;font-weight:700;font-size:26px}
-select{flex:1;padding:12px;border-radius:12px;background:#1a1d26;color:#fff;border:1px solid #333;font-size:16px}
+.ed.ok{outline:2px solid #3ddc84}.ed.bad{outline:2px solid #ff5370}
+select{flex:1;width:100%;padding:12px;border-radius:12px;background:#1a1d26;color:#fff;border:1px solid #333;font-size:16px}
 .count{font-size:13px;opacity:.7;font-weight:400}
 .err{color:#ff5370}.okc{color:#3ddc84}
+#modal{position:fixed;inset:0;background:#05081acc;backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:12px;z-index:5}
+#modal .card{width:100%;max-width:560px;background:#0e1328;border-radius:18px;padding:12px;border:1px solid #ffffff22}
+#modal h3{margin:4px 4px 10px;font-size:17px}
+.acts{display:flex;gap:8px;margin-top:10px}.acts button{flex:1;padding:14px;border-radius:14px;border:0;font-size:16px;font-weight:700;font-family:inherit;color:#fff;background:#252c4a}
+.acts .save{background:linear-gradient(135deg,#00b8d4,#7c4dff)}.acts .del{background:#3a1622;flex:0 0 64px}
 </style></head><body>
 <header><h1 id="t_title"></h1><p id="t_sub"></p></header>
 <div class="box">
@@ -222,57 +276,96 @@ select{flex:1;padding:12px;border-radius:12px;background:#1a1d26;color:#fff;bord
 <button class="btn go" id="go" disabled></button>
 <div id="status"></div><div class="bar"><i id="pb"></i></div>
 <h2><span id="t_on"></span><span class="count" id="tvN"></span></h2>
+<p id="t_tap" style="margin:-4px 2px 10px"></p>
 <div class="grid" id="g"></div>
 <h2><span id="t_every"></span></h2>
-<div class="row"><select id="iv"></select></div>
+<select id="iv"></select>
 </div>
+<div id="modal"><div class="card"><h3 id="t_edit"></h3><div id="mEd"></div>
+<div class="acts"><button class="del" id="mDel">🗑</button><button id="mNo"></button><button class="save" id="mOk"></button></div></div></div>
 <script>
 const T=__T__;const fm=(s,a,b)=>String(s).replace('%1',a).replace('%2',b);
-const $=id=>document.getElementById(id);
-$('t_title').textContent=T.p_title;$('t_sub').textContent=T.p_sub;$('t_pick').textContent=T.p_pick;
-$('t_sel').textContent=T.p_sel;$('t_on').textContent=T.p_on;$('t_every').textContent=T.p_every;
-const st=$('status'),pb=$('pb'),g=$('g'),iv=$('iv'),sel=$('sel'),go=$('go');
-[5,10,20,30,60,300].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v<60?T.sec.replace('%d',v):T.min.replace('%d',v/60);iv.appendChild(o);});
-let chosen=[];
+const ${'$'}=id=>document.getElementById(id);
+${'$'}('t_title').textContent=T.p_title;${'$'}('t_sub').textContent=T.p_sub;${'$'}('t_pick').textContent=T.p_pick;
+${'$'}('t_sel').textContent=T.p_sel;${'$'}('t_on').textContent=T.p_on;${'$'}('t_every').textContent=T.p_every;
+${'$'}('t_tap').textContent=T.p_tap;${'$'}('t_edit').textContent=T.p_edit;${'$'}('mNo').textContent=T.p_cancel;${'$'}('mOk').textContent=T.p_save;
+const st=${'$'}('status'),pb=${'$'}('pb'),g=${'$'}('g'),iv=${'$'}('iv'),sel=${'$'}('sel'),go=${'$'}('go');
+[1,3,5,10,0].forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v?T.sec.replace('%d',v):T.fixed;iv.appendChild(o);});
+const W0=1920,H0=1080;
+/* Photo state: z = zoom (1 = fills the frame), x/y = photo centre inside the frame (0..1). */
+function cover(im){return Math.max(W0/im.width,H0/im.height);}
+function minZ(im){return Math.min(W0/im.width,H0/im.height)/cover(im);}
+function clamp(c){const im=c.img,k=cover(im)*c.z,w=im.width*k/W0,h=im.height*k/H0;
+ c.z=Math.min(5,Math.max(minZ(im),c.z));
+ c.x=w>=1?Math.min(w/2,Math.max(1-w/2,c.x)):Math.min(1-w/2,Math.max(w/2,c.x));
+ c.y=h>=1?Math.min(h/2,Math.max(1-h/2,c.y)):Math.min(1-h/2,Math.max(h/2,c.y));}
 function render(c,cv,W,H){const x=cv.getContext('2d'),im=c.img;cv.width=W;cv.height=H;
- const cover=Math.max(W/im.width,H/im.height),fit=Math.min(W/im.width,H/im.height);
- if(c.mode==='whole'){const w=im.width*cover,h=im.height*cover;x.filter='blur('+Math.round(W/45)+'px) brightness(0.6)';
-  x.drawImage(im,(W-w)/2,(H-h)/2,w,h);x.filter='none';const w2=im.width*fit,h2=im.height*fit;x.drawImage(im,(W-w2)/2,(H-h2)/2,w2,h2);}
- else{const w=im.width*cover,h=im.height*cover;x.drawImage(im,(W-w)*c.ox,(H-h)*c.oy,w,h);}}
-function drawChosen(){sel.innerHTML='';$('selH').style.display=chosen.length?'flex':'none';$('selN').textContent=chosen.length;
- chosen.forEach((c,i)=>{const d=document.createElement('div');d.className='ed'+(c.state?' '+c.state:'');
-  d.innerHTML='<canvas></canvas><button class="x">✕</button><div class="modes"><button data-m="whole">'+T.p_whole+'</button><button data-m="fill">'+T.p_fill+'</button></div>'+(c.mode==='fill'?'<div class="hint">'+T.p_drag+'</div>':'');
-  const cv=d.querySelector('canvas');render(c,cv,640,360);
-  d.querySelector('.x').onclick=()=>{chosen.splice(i,1);drawChosen();};
-  d.querySelectorAll('.modes button').forEach(b=>{if(b.dataset.m===c.mode)b.classList.add('on');b.onclick=()=>{c.mode=b.dataset.m;drawChosen();};});
-  let drag=null;
-  cv.onpointerdown=e=>{if(c.mode!=='fill')return;drag={x:e.clientX,y:e.clientY,ox:c.ox,oy:c.oy};cv.setPointerCapture(e.pointerId);};
-  cv.onpointermove=e=>{if(!drag)return;const r=cv.getBoundingClientRect(),im=c.img,cover=Math.max(r.width/im.width,r.height/im.height);
-   const sx=im.width*cover-r.width,sy=im.height*cover-r.height;
-   if(sx>1)c.ox=Math.min(1,Math.max(0,drag.ox-(e.clientX-drag.x)/sx));if(sy>1)c.oy=Math.min(1,Math.max(0,drag.oy-(e.clientY-drag.y)/sy));render(c,cv,640,360);};
-  cv.onpointerup=cv.onpointercancel=()=>{drag=null;};
-  sel.appendChild(d);});
+ const cv0=Math.max(W/im.width,H/im.height),k=cv0*c.z,w=im.width*k,h=im.height*k;
+ if(w<W-1||h<H-1){x.filter='blur('+Math.round(W/45)+'px) brightness(0.55)';x.drawImage(im,(W-im.width*cv0)/2,(H-im.height*cv0)/2,im.width*cv0,im.height*cv0);x.filter='none';}
+ x.drawImage(im,c.x*W-w/2,c.y*H-h/2,w,h);}
+function defaults(c){c.z=c.img.height>c.img.width*0.9?minZ(c.img):1;c.x=.5;c.y=.5;}
+/* Editor: fixed TV frame, drag with one finger, pinch with two, buttons for zoom / whole / fill. */
+function editor(c,host,onRemove){const d=document.createElement('div');d.className='ed'+(c.state?' '+c.state:'');
+ d.innerHTML='<div class="frame"><canvas></canvas><b>📺 '+T.p_frame+'</b></div><div class="tools"><button class="z" data-a="out">−</button><button class="z" data-a="in">+</button><button data-a="whole">'+T.p_whole+'</button><button data-a="fill">'+T.p_fill+'</button>'+(onRemove?'<button class="x" data-a="x">✕</button>':'')+'</div><div class="hint">'+T.p_drag+'</div>';
+ const cv=d.querySelector('canvas');const draw=()=>{clamp(c);render(c,cv,800,450);};draw();
+ d.querySelectorAll('.tools button').forEach(b=>b.onclick=()=>{const a=b.dataset.a;
+  if(a==='x'){onRemove();return;}if(a==='in')c.z*=1.15;if(a==='out')c.z/=1.15;
+  if(a==='whole'){c.z=minZ(c.img);c.x=.5;c.y=.5;}if(a==='fill'){c.z=1;c.x=.5;c.y=.5;}draw();});
+ const pts=new Map();let g0=null;
+ const snap=()=>{const r=cv.getBoundingClientRect(),p=[...pts.values()];
+  if(p.length===1)g0={r,x:p[0].x,y:p[0].y,cx:c.x,cy:c.y,z:c.z,dist:0};
+  else if(p.length>=2){const mx=(p[0].x+p[1].x)/2,my=(p[0].y+p[1].y)/2;g0={r,x:mx,y:my,cx:c.x,cy:c.y,z:c.z,dist:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)};}};
+ cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});snap();};
+ cv.onpointermove=e=>{if(!pts.has(e.pointerId)||!g0)return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const p=[...pts.values()],r=g0.r;
+  if(p.length===1){c.x=g0.cx+(p[0].x-g0.x)/r.width;c.y=g0.cy+(p[0].y-g0.y)/r.height;}
+  else{const mx=(p[0].x+p[1].x)/2,my=(p[0].y+p[1].y)/2,dist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+   const f=g0.dist>0?dist/g0.dist:1;c.z=g0.z*f;
+   const ax=(g0.x-r.left)/r.width,ay=(g0.y-r.top)/r.height;
+   c.x=ax+(g0.cx-ax)*f+(mx-g0.x)/r.width;c.y=ay+(g0.cy-ay)*f+(my-g0.y)/r.height;}
+  draw();};
+ cv.onpointerup=cv.onpointercancel=e=>{pts.delete(e.pointerId);snap();};
+ cv.onwheel=e=>{e.preventDefault();c.z*=e.deltaY<0?1.08:1/1.08;draw();};
+ host.appendChild(d);return d;}
+let chosen=[];
+function drawChosen(){sel.innerHTML='';${'$'}('selH').style.display=chosen.length?'flex':'none';${'$'}('selN').textContent=chosen.length;
+ chosen.forEach((c,i)=>editor(c,sel,()=>{chosen.splice(i,1);drawChosen();}));
  go.disabled=!chosen.length;go.textContent=fm(T.p_go,chosen.length,'');}
-function loadImg(file){return new Promise((ok,bad)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>ok(im);im.onerror=bad;im.src=u;});}
-$('f').onchange=async e=>{const fs=[...e.target.files];e.target.value='';st.textContent='';pb.style.width='0';
- for(const f of fs){try{const im=await loadImg(f);chosen.push({img:im,mode:im.height>im.width*0.9?'whole':'fill',ox:.5,oy:.5});}catch(x){}}
+function loadImg(src){return new Promise((ok,bad)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=bad;im.src=src;});}
+${'$'}('f').onchange=async e=>{const fs=[...e.target.files];e.target.value='';st.textContent='';pb.style.width='0';
+ for(const f of fs){try{const im=await loadImg(URL.createObjectURL(f));const c={img:im};defaults(c);chosen.push(c);}catch(x){}}
  drawChosen();};
-function finalBlob(c){return new Promise((ok,bad)=>{const cv=document.createElement('canvas');render(c,cv,1920,1080);cv.toBlob(b=>b?ok(b):bad('jpg'),'image/jpeg',0.88);});}
+function blobOf(cv,q){return new Promise((ok,bad)=>cv.toBlob(b=>b?ok(b):bad('jpg'),'image/jpeg',q));}
+function finalBlob(c){const cv=document.createElement('canvas');render(c,cv,W0,H0);return blobOf(cv,0.88);}
+function origBlob(im){const k=Math.min(1,2560/Math.max(im.width,im.height)),cv=document.createElement('canvas');
+ cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);return blobOf(cv,0.9);}
+const qs=c=>'z='+c.z.toFixed(4)+'&x='+c.x.toFixed(4)+'&y='+c.y.toFixed(4);
 async function load(){try{const r=await fetch('/list',{cache:'no-store'});const j=await r.json();iv.value=String(j.interval);
- $('tvN').textContent=j.photos.length;g.innerHTML='';
- j.photos.slice().reverse().forEach(n=>{const d=document.createElement('div');d.className='item';
-  d.innerHTML='<img loading="lazy" src="/img?n='+n+'"><button>✕</button>';
-  d.querySelector('button').onclick=async()=>{if(!confirm(T.p_del))return;await fetch('/delete?n='+n,{method:'POST'});load();};g.appendChild(d);});
+ ${'$'}('tvN').textContent=j.photos.length;g.innerHTML='';
+ j.photos.forEach((n,i)=>{const d=document.createElement('div');d.className='item';
+  d.innerHTML='<img loading="lazy" src="/img?n='+n+'"><span>'+(i+1)+'</span>';d.onclick=()=>openEdit(n);g.appendChild(d);});
  if(!j.photos.length)g.innerHTML='<p>'+T.p_none+'</p>';}catch(x){st.innerHTML='<span class="err">'+T.p_conn+'</span>';}}
 iv.onchange=()=>fetch('/interval?s='+iv.value,{method:'POST'});
 go.onclick=async()=>{go.disabled=true;let ok=0,i=0;const n=chosen.length;
  for(const c of chosen){i++;st.textContent=fm(T.p_up,i,n);pb.style.width=((i-1)/n*100)+'%';
-  try{const b=await finalBlob(c);const r=await fetch('/upload',{method:'POST',body:b});if(!r.ok)throw r.status;c.state='ok';ok++;}
-  catch(x){c.state='bad';}
-  drawChosen();go.disabled=true;}
+  try{const r=await fetch('/upload?'+qs(c),{method:'POST',body:await finalBlob(c)});if(!r.ok)throw r.status;const j=await r.json();
+   try{await fetch('/orig?n='+j.n,{method:'POST',body:await origBlob(c.img)});}catch(x){}
+   c.state='ok';ok++;}
+  catch(x){c.state='bad';}}
  pb.style.width='100%';
  st.innerHTML=ok===n?'<span class="okc">'+fm(T.p_done,ok,'')+'</span>':'<span class="err">'+fm(T.p_part,ok,n)+'</span>';
  chosen=chosen.filter(c=>c.state!=='ok');drawChosen();load();};
+/* Edit a photo that is already on the TV: opens its original with the saved frame. */
+let cur=null;const modal=${'$'}('modal');
+async function openEdit(n){try{const m=await (await fetch('/meta?n='+n,{cache:'no-store'})).json();
+ const im=await loadImg('/orig?n='+n+'&t='+Date.now());cur={n,img:im};
+ if(m.z){cur.z=m.z;cur.x=m.x;cur.y=m.y;}else{cur.z=1;cur.x=.5;cur.y=.5;}
+ ${'$'}('mEd').innerHTML='';editor(cur,${'$'}('mEd'),null);modal.style.display='flex';}catch(x){st.innerHTML='<span class="err">'+T.p_conn+'</span>';}}
+${'$'}('mNo').onclick=()=>{modal.style.display='none';cur=null;};
+${'$'}('mDel').onclick=async()=>{if(!cur||!confirm(T.p_del))return;await fetch('/delete?n='+cur.n,{method:'POST'});modal.style.display='none';cur=null;load();};
+${'$'}('mOk').onclick=async()=>{if(!cur)return;const b=${'$'}('mOk');b.disabled=true;
+ try{const r=await fetch('/upload?old='+cur.n+'&'+qs(cur),{method:'POST',body:await finalBlob(cur)});if(!r.ok)throw r.status;
+  modal.style.display='none';cur=null;st.innerHTML='<span class="okc">'+T.p_saved+'</span>';load();}
+ catch(x){st.innerHTML='<span class="err">'+T.p_conn+'</span>';}b.disabled=false;};
 drawChosen();load();
 </script></body></html>
 """

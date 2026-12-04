@@ -96,6 +96,11 @@ object T {
         "p_title" to "صور الشاشة الرئيسية", "p_sub" to "الصور بتتصغّر على الموبايل قبل الرفع، لهيك الرفع سريع.",
         "p_pick" to "➕ اختار صور", "p_every" to "تبديل الصورة كل", "p_up" to "عم ارفع %1 من %2 …", "p_err" to "صار خطأ بالصورة %1",
         "p_done" to "✔ انرفعت %1 صورة، وصارت عالتلفزيون", "p_none" to "ما في صور لسا.", "p_del" to "حذف الصورة؟",
+        "o_dsize" to "حجم التاريخ", "o_dalign" to "مكان التاريخ", "v_da_side" to "على جنب الساعة", "v_da_center" to "بالنص تحت الساعة",
+        "v_fixed" to "ثابتة (ما تتبدّل)", "v_zoomout" to "تصغير بطيء", "v_pan" to "تحريك لليمين واليسار", "v_slide" to "انزلاق", "v_mix" to "منوّع (عشوائي)",
+        "o_counter" to "شريط عدد الصور", "photos_count_fixed" to "عدد الصور: %1\$d · الصورة ثابتة",
+        "p_tap" to "اضغط على أي صورة لتعدّلها أو تحذفها.", "p_edit" to "تعديل الصورة", "p_cancel" to "إلغاء", "p_save" to "💾 حفظ", "p_saved" to "✔ انحفظ التعديل وصار عالتلفزيون",
+        "p_frame" to "هاد اللي بيطلع عالشاشة", "p_drag" to "حرّك الصورة بإصبع، وكبّر أو صغّر بإصبعين (أو بأزرار + −)",
     )
 
     private val de = mapOf(
@@ -179,6 +184,11 @@ object T {
         "p_title" to "Fotos für den Startbildschirm", "p_sub" to "Fotos werden am Handy verkleinert, daher geht das Hochladen schnell.",
         "p_pick" to "➕ Fotos auswählen", "p_every" to "Foto wechseln alle", "p_up" to "Lade %1 von %2 hoch …", "p_err" to "Fehler bei Foto %1",
         "p_done" to "✔ %1 Foto(s) hochgeladen und auf dem Fernseher", "p_none" to "Noch keine Fotos.", "p_del" to "Foto löschen?",
+        "o_dsize" to "Datumsgröße", "o_dalign" to "Datum-Position", "v_da_side" to "Neben der Uhr", "v_da_center" to "Mittig unter der Uhr",
+        "v_fixed" to "Fest (kein Wechsel)", "v_zoomout" to "Langsam herauszoomen", "v_pan" to "Seitlich schwenken", "v_slide" to "Schieben", "v_mix" to "Gemischt (zufällig)",
+        "o_counter" to "Foto-Zähler", "photos_count_fixed" to "Fotos: %1\$d · Foto bleibt fest",
+        "p_tap" to "Tippe auf ein Foto, um es zu bearbeiten oder zu löschen.", "p_edit" to "Foto bearbeiten", "p_cancel" to "Abbrechen", "p_save" to "💾 Speichern", "p_saved" to "✔ Gespeichert und auf dem Fernseher",
+        "p_frame" to "So erscheint es auf dem Bildschirm", "p_drag" to "Mit einem Finger verschieben, mit zwei Fingern zoomen (oder + −)",
     )
 
     private val en = mapOf(
@@ -262,16 +272,21 @@ object T {
         "p_title" to "Home screen photos", "p_sub" to "Photos are shrunk on your phone first, so uploading is fast.",
         "p_pick" to "➕ Choose photos", "p_every" to "Change photo every", "p_up" to "Uploading %1 of %2 …", "p_err" to "Error with photo %1",
         "p_done" to "✔ %1 photo(s) uploaded to the TV", "p_none" to "No photos yet.", "p_del" to "Delete photo?",
+        "o_dsize" to "Date size", "o_dalign" to "Date position", "v_da_side" to "Beside the clock", "v_da_center" to "Centred under the clock",
+        "v_fixed" to "Fixed (no change)", "v_zoomout" to "Slow zoom out", "v_pan" to "Pan sideways", "v_slide" to "Slide", "v_mix" to "Mixed (random)",
+        "o_counter" to "Photo counter", "photos_count_fixed" to "Photos: %1\$d · photo stays fixed",
+        "p_tap" to "Tap a photo to edit or delete it.", "p_edit" to "Edit photo", "p_cancel" to "Cancel", "p_save" to "💾 Save", "p_saved" to "✔ Saved and shown on the TV",
+        "p_frame" to "This is what shows on the screen", "p_drag" to "Drag with one finger, pinch with two to zoom (or + −)",
     )
 
     private val all = mapOf("ar" to ar, "de" to de, "en" to en)
 
     /** Strings for the phone upload page as a small JSON object. */
     fun pageJson(): String {
-        val keys = listOf("p_title", "p_sub", "p_pick", "p_every", "p_up", "p_err", "p_done", "p_none", "p_del", "p_sel", "p_go", "p_on", "p_part", "p_conn", "p_whole", "p_fill", "p_drag")
+        val keys = listOf("p_title", "p_sub", "p_pick", "p_every", "p_up", "p_err", "p_done", "p_none", "p_del", "p_sel", "p_go", "p_on", "p_part", "p_conn", "p_whole", "p_fill", "p_drag", "p_tap", "p_edit", "p_cancel", "p_save", "p_saved", "p_frame")
         val o = org.json.JSONObject()
         for (k in keys) o.put(k, s(k))
-        o.put("sec", s("v_sec")); o.put("min", s("v_min"))
+        o.put("sec", s("v_sec")); o.put("min", s("v_min")); o.put("fixed", s("v_fixed"))
         return o.toString()
     }
 }

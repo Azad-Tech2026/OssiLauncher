@@ -22,7 +22,13 @@ class HomeWatchService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
-        if (pkg in AMAZON_HOME) launchHome()
+        if (pkg !in AMAZON_HOME) return
+        // Fire TV settings, the Appstore and other pages live inside Amazon's launcher app too.
+        // Only its real home screen (…HomeActivity…) is replaced; every other page stays open.
+        val cls = event.className?.toString() ?: return
+        if (!cls.contains("Home", ignoreCase = true)) return
+        if (SystemClock.elapsedRealtime() < pausedUntil) return
+        launchHome()
     }
 
     /**
@@ -44,6 +50,7 @@ class HomeWatchService : AccessibilityService() {
     }
 
     private fun openSettings() {
+        pause()
         try {
             startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Throwable) { }
@@ -64,5 +71,8 @@ class HomeWatchService : AccessibilityService() {
 
     companion object {
         val AMAZON_HOME = setOf("com.amazon.tv.launcher")
+        @Volatile private var pausedUntil = 0L
+        /** Called before opening Fire TV settings/Appstore on purpose: don't bounce back for a few seconds. */
+        fun pause(ms: Long = 8000) { pausedUntil = SystemClock.elapsedRealtime() + ms }
     }
 }

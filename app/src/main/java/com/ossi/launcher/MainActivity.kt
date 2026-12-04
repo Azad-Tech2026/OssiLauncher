@@ -39,7 +39,9 @@ class MainActivity : Activity() {
     private var bigClock: TextView? = null
     private var bigDate: TextView? = null
     private var greeting: TextView? = null
-    private lateinit var dots: LinearLayout
+    private lateinit var counter: LinearLayout
+    private lateinit var counterText: TextView
+    private lateinit var counterBar: View
     private lateinit var dock: LinearLayout
     private lateinit var updateChip: LinearLayout
     private lateinit var updateText: TextView
@@ -79,7 +81,8 @@ class MainActivity : Activity() {
     private val nextPhoto = object : Runnable {
         override fun run() {
             showNextPhoto()
-            main.postDelayed(this, Photos.intervalSec(this@MainActivity) * 1000L)
+            val iv = Photos.intervalSec(this@MainActivity)
+            if (iv > 0) main.postDelayed(this, iv * 1000L)   // 0 = fixed photo
         }
     }
 
@@ -110,11 +113,10 @@ class MainActivity : Activity() {
 
         root.addView(buildTopBar(), FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         root.addView(buildHero(), FrameLayout.LayoutParams(dp(520f), -2, Gravity.TOP or Gravity.START).apply {
-            topMargin = dp(if (Prefs.bigClock) 100f else 120f); marginStart = dp(46f)
+            topMargin = dp(if (Prefs.bigClock) 86f else 106f); marginStart = dp(46f)
         })
 
-        dots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        root.addView(dots, FrameLayout.LayoutParams(-2, dp(10f), Gravity.BOTTOM or Gravity.END).apply {
+        root.addView(buildCounter(), FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
             marginEnd = dp(40f); bottomMargin = dp(150f * Prefs.iconScale)
         })
 
@@ -164,14 +166,14 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             clipChildren = false; clipToPadding = false
-            setPadding(dp(34f), dp(22f), dp(34f), dp(8f))
+            setPadding(dp(30f), dp(8f), dp(30f), dp(8f))
         }
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            elevation = dp(4f).toFloat()
         }
-        bar.addView(logo, LinearLayout.LayoutParams(dp(58f), dp(58f)).apply { marginEnd = dp(22f) })
+        // Round logo with a transparent background (no square around it).
+        bar.addView(logo, LinearLayout.LayoutParams(dp(64f), dp(64f)).apply { marginEnd = dp(20f) })
         // Order: Settings, update status, Photos, My apps, Wi-Fi
         bar.addView(Ui.navChip(this, T.s("settings"), getDrawable(R.drawable.ic_settings)) {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -199,12 +201,15 @@ class MainActivity : Activity() {
         bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
 
         if (!Prefs.bigClock) {
-            val clockCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-            clock = Ui.text(this, "", 30f * Prefs.clockScale).also { Ui.styleClock(this, it) }
+            val clockCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = if (Prefs.dateCentered) Gravity.CENTER_HORIZONTAL else Gravity.END
+            }
+            clock = Ui.text(this, "", 30f * Prefs.clockScale).apply { includeFontPadding = false }.also { Ui.styleClock(this, it) }
             clockCol.addView(clock)
             if (Prefs.showDate) {
-                date = Ui.text(this, "", 13f * Prefs.clockScale).also { Ui.styleDate(this, it) }
-                clockCol.addView(date)
+                date = Ui.text(this, "", 13f * Prefs.clockScale * Prefs.dateScale).also { Ui.styleDate(this, it) }
+                clockCol.addView(date, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2f) })
             }
             Ui.clockCard(this, clockCol)
             bar.addView(clockCol)
@@ -219,11 +224,17 @@ class MainActivity : Activity() {
             val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             box.addView(bigClock)
             Ui.clockCard(this, box)
-            hero.addView(box, LinearLayout.LayoutParams(-2, -2))
-            if (Prefs.showDate) {
-                bigDate = Ui.text(this, "", 22f * Prefs.clockScale).also { Ui.styleDate(this, it) }
-                hero.addView(bigDate, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(10f) })
+            // Clock + date block; the date is either aligned to the side or centred under the clock.
+            val block = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = if (Prefs.dateCentered) Gravity.CENTER_HORIZONTAL else Gravity.START
             }
+            block.addView(box, LinearLayout.LayoutParams(-2, -2))
+            if (Prefs.showDate) {
+                bigDate = Ui.text(this, "", 22f * Prefs.clockScale * Prefs.dateScale).also { Ui.styleDate(this, it) }
+                block.addView(bigDate, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(10f) })
+            }
+            hero.addView(block, LinearLayout.LayoutParams(-2, -2))
         }
         if (Prefs.showGreeting) {
             greeting = Ui.text(this, "", if (Prefs.bigClock) 26f else 44f, bold = true)
@@ -288,6 +299,7 @@ class MainActivity : Activity() {
     }
 
     private fun openSettings(action: String) {
+        HomeWatchService.pause()
         try { startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: Throwable) { AppRepo.openSystemSettings(this) }
     }
@@ -485,39 +497,61 @@ class MainActivity : Activity() {
         val newList = Photos.list(this)
         val changed = newList.map { it.name } != photos.map { it.name }
         photos = newList
-        buildDots()
+        updateCounter()
         if (photos.isEmpty()) {
             bgA.setImageDrawable(null); bgB.setImageDrawable(null); bgB.alpha = 0f
             return
         }
+        val iv = Photos.intervalSec(this)
         if (changed || (bgA.drawable == null && bgB.drawable == null)) {
             nextPhoto.run()
-        } else {
-            main.postDelayed(nextPhoto, Photos.intervalSec(this) * 1000L)
+        } else if (iv > 0) {
+            main.postDelayed(nextPhoto, iv * 1000L)
+            runCounterBar(iv * 1000L)
         }
     }
 
-    private fun buildDots() {
-        dots.removeAllViews()
-        if (photos.size < 2 || photos.size > 12) return
-        repeat(photos.size) {
-            dots.addView(View(this), LinearLayout.LayoutParams(dp(6f), dp(6f)).apply { marginStart = dp(6f) })
-        }
-        markDot()
-    }
-
-    private fun markDot() {
-        val n = dots.childCount
-        if (n == 0 || photoIndex < 0) return
-        for (i in 0 until n) {
-            val v = dots.getChildAt(i)
-            val active = i == photoIndex % n
-            v.layoutParams = (v.layoutParams as LinearLayout.LayoutParams).apply { width = dp(if (active) 16f else 6f) }
-            v.background = GradientDrawable().apply {
-                cornerRadius = dp(3f).toFloat()
-                setColor(if (active) 0xFFFFFFFF.toInt() else 0x66FFFFFF)
+    /** See-through strip: "3 / 15" and a thin line that fills until the next photo. */
+    private fun buildCounter(): LinearLayout {
+        counter = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(16f), dp(6f), dp(16f), dp(8f))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16f).toFloat(); setColor(0x40000000); setStroke(dp(1f), 0x33FFFFFF)
             }
+            visibility = View.GONE
         }
+        counterText = Ui.text(this, "", 14f, bold = true, color = 0xE6FFFFFF.toInt()).apply {
+            textDirection = View.TEXT_DIRECTION_LTR   // "3 / 15", also in Arabic
+        }
+        counter.addView(counterText)
+        val track = FrameLayout(this).apply {
+            background = GradientDrawable().apply { cornerRadius = dp(2f).toFloat(); setColor(0x33FFFFFF) }
+        }
+        counterBar = View(this).apply {
+            background = GradientDrawable().apply { cornerRadius = dp(2f).toFloat(); setColor(Ui.accent) }
+            pivotX = 0f; scaleX = 0f
+        }
+        track.addView(counterBar, FrameLayout.LayoutParams(-1, -1))
+        counter.addView(track, LinearLayout.LayoutParams(dp(64f), dp(3f)).apply { topMargin = dp(5f) })
+        Ui.direction(counter)
+        return counter
+    }
+
+    private fun updateCounter() {
+        val show = Prefs.photoCounter && photos.size > 1
+        counter.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show || photoIndex < 0) return
+        counterText.text = "${photoIndex % photos.size + 1} / ${photos.size}"
+    }
+
+    private fun runCounterBar(ms: Long) {
+        counterBar.animate().cancel()
+        counterBar.pivotX = if (Prefs.rtl) counterBar.width.toFloat() else 0f
+        counterBar.scaleX = 0f
+        if (ms > 0) counterBar.animate().scaleX(1f).setDuration(ms).setInterpolator(LinearInterpolator()).start()
+        else counterBar.scaleX = 1f
     }
 
     private fun showNextPhoto() {
@@ -533,37 +567,75 @@ class MainActivity : Activity() {
         val h = resources.displayMetrics.heightPixels
         io.execute {
             val bmp: Bitmap = Photos.decode(file, w, h)?.let { Photos.forScreen(it, w, h) } ?: return@execute
-            main.post { photoIndex = idx; markDot(); crossfade(bmp) }
+            main.post {
+                photoIndex = idx; updateCounter()
+                runCounterBar(Photos.intervalSec(this) * 1000L)
+                crossfade(bmp)
+            }
         }
     }
 
     /**
-     * Two layers: A (bottom) and B (top). If B is showing, put the new photo on A and fade B out;
-     * otherwise put it on B and fade B in. No z-order changes, no flicker.
+     * Two layers: A (bottom) and B (top). If B is showing, put the new photo on A and hide B;
+     * otherwise put it on B and bring B in. No z-order changes, no flicker.
+     * Effect "slide" moves B in/out from the side, all others fade.
      */
     private fun crossfade(bmp: Bitmap) {
         if (isFinishing) return
         bgB.animate().cancel()
+        val iv = Photos.intervalSec(this)
+        val fade = if (iv in 1..2) 500L else 1100L
+        val motion = pickMotion()
         val showOnB = bgB.alpha < 0.5f
         val target = if (showOnB) bgB else bgA
         target.setImageBitmap(bmp)
-        startZoom(target)
+        startMotion(target, motion)
+        val w = root.width.toFloat().coerceAtLeast(1f)
+        val dir = if (Prefs.rtl) -1f else 1f
+        if (motion == 4) {
+            if (showOnB) {
+                bgB.alpha = 1f; bgB.translationX = w * dir
+                bgB.animate().translationX(0f).setDuration(fade).start()
+            } else {
+                bgB.translationX = 0f
+                bgB.animate().translationX(-w * dir).setDuration(fade).withEndAction { bgB.alpha = 0f; bgB.translationX = 0f }.start()
+            }
+            return
+        }
+        bgB.translationX = 0f
         if (showOnB) {
             bgB.alpha = 0f
-            bgB.animate().alpha(1f).setDuration(1200).start()
+            bgB.animate().alpha(1f).setDuration(fade).start()
         } else {
-            bgB.animate().alpha(0f).setDuration(1200).start()
+            bgB.animate().alpha(0f).setDuration(fade).start()
         }
     }
 
-    private fun startZoom(v: ImageView) {
+    private fun pickMotion(): Int = Prefs.photoMotion.let { if (it == 5) (1..4).random() else it }
+
+    /** Slow movement while a photo is shown: zoom in, zoom out or pan. Slide (4) only moves on change. */
+    private fun startMotion(v: ImageView, motion: Int) {
         (v.tag as? ObjectAnimator)?.cancel()
-        v.scaleX = 1f; v.scaleY = 1f
-        if (!Prefs.photoZoom) return
-        val dur = Photos.intervalSec(this) * 1000L + 2500L
-        val a = ObjectAnimator.ofPropertyValuesHolder(v,
-            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.08f),
-            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.08f))
+        v.scaleX = 1f; v.scaleY = 1f; v.translationX = 0f
+        if (motion !in 1..3) return
+        val iv = Photos.intervalSec(this)
+        val dur = (if (iv == 0) 20_000L else iv * 1000L + 1500L).coerceAtLeast(3000L)
+        val w = root.width.toFloat()
+        val a = when (motion) {
+            2 -> ObjectAnimator.ofPropertyValuesHolder(v,
+                PropertyValuesHolder.ofFloat(View.SCALE_X, 1.12f, 1f),
+                PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.12f, 1f))
+            3 -> {
+                val d = w * 0.045f * (if ((0..1).random() == 0) 1f else -1f)
+                ObjectAnimator.ofPropertyValuesHolder(v,
+                    PropertyValuesHolder.ofFloat(View.SCALE_X, 1.12f, 1.12f),
+                    PropertyValuesHolder.ofFloat(View.SCALE_Y, 1.12f, 1.12f),
+                    PropertyValuesHolder.ofFloat(View.TRANSLATION_X, -d, d))
+            }
+            else -> ObjectAnimator.ofPropertyValuesHolder(v,
+                PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.1f),
+                PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.1f))
+        }
         a.setDuration(dur)
         a.interpolator = LinearInterpolator()
         v.tag = a

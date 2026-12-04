@@ -122,7 +122,7 @@ class PhotosActivity : Activity() {
     }
 
     private fun updateCount() {
-        count.text = T.f("photos_count", Photos.list(this).size, Photos.intervalSec(this))
+        count.text = Photos.intervalSec(this).let { iv -> if (iv == 0) T.f("photos_count_fixed", Photos.list(this).size) else T.f("photos_count", Photos.list(this).size, iv) }
     }
 
     private fun qrBitmap(text: String, size: Int): Bitmap? = try {

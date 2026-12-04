@@ -12,6 +12,16 @@ object Photos {
 
     fun dir(ctx: Context): File = File(ctx.filesDir, "photos").apply { mkdirs() }
 
+    /** Originals + crop settings, so a photo can be edited again later from the phone. */
+    fun origDir(ctx: Context): File = File(dir(ctx), "orig").apply { mkdirs() }
+
+    /** Deletes a photo together with its original and crop settings. */
+    fun delete(ctx: Context, name: String) {
+        File(dir(ctx), name).delete()
+        File(origDir(ctx), name).delete()
+        File(origDir(ctx), name.removeSuffix(".jpg") + ".json").delete()
+    }
+
     fun list(ctx: Context): List<File> =
         (dir(ctx).listFiles { f -> f.isFile && f.length() > 0 && f.name.endsWith(".jpg") } ?: emptyArray())
             .sortedBy { it.name }
@@ -23,12 +33,17 @@ object Photos {
         return name
     }
 
-    fun intervalSec(ctx: Context): Int =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_INTERVAL, 20)
+    /** Choices for "change photo every": seconds, 0 = fixed (photo stays). */
+    val INTERVALS = listOf(1, 3, 5, 10, 0)
+
+    fun intervalSec(ctx: Context): Int {
+        val v = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_INTERVAL, 5)
+        return if (v in INTERVALS) v else if (v > 10) 10 else 5   // older versions had 20 s, 1 min …
+    }
 
     fun setIntervalSec(ctx: Context, s: Int) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_INTERVAL, s.coerceIn(5, 3600)).apply()
+        if (s !in INTERVALS) return
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_INTERVAL, s).apply()
     }
 
     /** Decodes a photo scaled down to roughly the screen size to keep memory low and fades smooth. */

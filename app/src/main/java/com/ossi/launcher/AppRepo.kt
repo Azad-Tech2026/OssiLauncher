@@ -87,12 +87,15 @@ object AppRepo {
             return
         }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        // Amazon's own apps (Appstore, settings…) open through Amazon's launcher: don't bounce them.
+        if (pkg.startsWith("com.amazon")) HomeWatchService.pause()
         try { ctx.startActivity(i) } catch (_: Throwable) {
             Toast.makeText(ctx, T.s("app_cant_open"), Toast.LENGTH_SHORT).show()
         }
     }
 
     fun openSystemSettings(ctx: Context) {
+        HomeWatchService.pause()
         try {
             ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Throwable) {

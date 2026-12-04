@@ -43,6 +43,10 @@ object Prefs {
     val dateColor: Int get() = when (int("dateColor", 0)) {
         1 -> accent; 2 -> 0xFFFFFFFF.toInt(); 3 -> 0xFFFFC857.toInt(); 4 -> 0xFFD7DEE8.toInt(); else -> clockColor
     }
+    /** Date size relative to the clock: small (as before), medium, large. */
+    val dateScale get() = floatArrayOf(1f, 1.35f, 1.75f)[int("dateSize", 0).coerceIn(0, 2)]
+    /** true = date centred under the clock, false = aligned to the clock's side. */
+    val dateCentered get() = int("dateAlign", 0) == 1
     /** 0 weekday + month name, 1 numbers, 2 weekday + numbers, 3 day month-name year */
     val dateFormat get() = int("dateFmt", 0)
     val clockColor: Int get() = when (int("clockColor", 0)) {
@@ -82,7 +86,10 @@ object Prefs {
 
     // ---- photos ----
     val photoRandom get() = int("photoOrder", 0) == 1
-    val photoZoom get() = int("photoMotion", 1) == 1
+    /** 0 fade only, 1 slow zoom in, 2 zoom out, 3 pan sideways, 4 slide, 5 mixed (random each photo). */
+    val photoMotion get() = int("photoMotion", 1).coerceIn(0, 5)
+    /** Small see-through strip with "3 / 15" and the time to the next photo. */
+    val photoCounter get() = int("photoCounter", 0) == 0
 }
 
 /** Fonts: Android system families, plus Arabic fonts bundled at build time (assets/fonts). */
