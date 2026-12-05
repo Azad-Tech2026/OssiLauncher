@@ -82,12 +82,14 @@ class MainActivity : Activity() {
         override fun run() {
             showNextPhoto()
             val iv = Photos.intervalSec(this@MainActivity)
-            if (iv > 0) main.postDelayed(this, iv * 1000L)   // 0 = fixed photo
+            if (iv > 0 && !photosPaused) main.postDelayed(this, iv * 1000L)   // 0 = fixed photo
         }
     }
 
     private fun dp(v: Float) = Ui.dp(this, v)
     private val ROW = "dock-row"
+    private val MEDIA_KEYS = setOf(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_REWIND,
+        KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -669,7 +671,11 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (moving == null) return super.dispatchKeyEvent(event)
+        if (moving == null) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && photoKey(event.keyCode)) return true
+            if (event.keyCode in MEDIA_KEYS) return true   // the key's release
+            return super.dispatchKeyEvent(event)
+        }
         // While moving, the dock eats the arrow/OK/Back keys (incl. the release of the long-press).
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
@@ -800,7 +806,7 @@ class MainActivity : Activity() {
         val iv = Photos.intervalSec(this)
         if (changed || (bgA.drawable == null && bgB.drawable == null)) {
             nextPhoto.run()
-        } else if (iv > 0) {
+        } else if (iv > 0 && !photosPaused) {
             main.postDelayed(nextPhoto, iv * 1000L)
             runCounterBar(iv * 1000L)
         }
@@ -838,7 +844,7 @@ class MainActivity : Activity() {
         val show = Prefs.photoCounter && photos.size > 1
         counter.visibility = if (show) View.VISIBLE else View.GONE
         if (!show || photoIndex < 0) return
-        counterText.text = "${photoIndex % photos.size + 1} / ${photos.size}"
+        counterText.text = (if (photosPaused) "⏸  " else "") + "${photoIndex % photos.size + 1} / ${photos.size}"
     }
 
     private fun runCounterBar(ms: Long) {
@@ -849,6 +855,53 @@ class MainActivity : Activity() {
         else counterBar.scaleX = 1f
     }
 
+    /** Remote's media keys on the home screen: ⏪ previous photo, ⏩ next photo, ⏯ stop / go on. */
+    private var photosPaused = false
+
+    private fun photoKey(code: Int): Boolean {
+        if (photos.size < 1) return false
+        when (code) {
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_NEXT -> stepPhoto(+1)
+            KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> stepPhoto(-1)
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                photosPaused = when (code) { KeyEvent.KEYCODE_MEDIA_PLAY -> false; KeyEvent.KEYCODE_MEDIA_PAUSE -> true; else -> !photosPaused }
+                main.removeCallbacks(nextPhoto)
+                val iv = Photos.intervalSec(this)
+                if (photosPaused) { counterBar.animate().cancel(); flash("⏸") }
+                else { flash("▶"); if (iv > 0) { main.postDelayed(nextPhoto, iv * 1000L); runCounterBar(iv * 1000L) } }
+                updateCounter()
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun stepPhoto(d: Int) {
+        if (photos.size < 2) return
+        main.removeCallbacks(nextPhoto)
+        showPhoto((photoIndex + d).mod(photos.size))
+        val iv = Photos.intervalSec(this)
+        if (iv > 0 && !photosPaused) main.postDelayed(nextPhoto, iv * 1000L)
+        flash(if (d > 0) "⏩" else "⏪")
+    }
+
+    /** Big symbol in the middle that fades out (⏸ ▶ ⏩ ⏪). */
+    private var flashView: TextView? = null
+    private fun flash(sym: String) {
+        val v = flashView ?: Ui.text(this, "", 64f, bold = true).apply {
+            gravity = Gravity.CENTER
+            setShadowLayer(dp(10f).toFloat(), 0f, 0f, 0xAA000000.toInt())
+            root.addView(this, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+            flashView = this
+        }
+        v.text = sym
+        v.animate().cancel()
+        v.alpha = 1f; v.scaleX = 0.8f; v.scaleY = 0.8f
+        v.animate().scaleX(1f).scaleY(1f).setDuration(150).withEndAction {
+            v.animate().alpha(0f).setStartDelay(500).setDuration(400).start()
+        }.start()
+    }
+
     private fun showNextPhoto() {
         if (photos.isEmpty()) return
         val n = photos.size
@@ -857,14 +910,20 @@ class MainActivity : Activity() {
             do { r = (0 until n).random() } while (r == photoIndex)
             r
         } else (photoIndex + 1).mod(n)
-        val file = photos[idx]
+        showPhoto(idx)
+    }
+
+    private fun showPhoto(idx: Int) {
+        if (photos.isEmpty()) return
+        val file = photos[idx.coerceIn(0, photos.size - 1)]
         val w = resources.displayMetrics.widthPixels
         val h = resources.displayMetrics.heightPixels
         io.execute {
             val bmp: Bitmap = Photos.decode(file, w, h)?.let { Photos.forScreen(it, w, h) } ?: return@execute
             main.post {
                 photoIndex = idx; updateCounter()
-                runCounterBar(Photos.intervalSec(this) * 1000L)
+                if (photosPaused) { counterBar.animate().cancel(); counterBar.scaleX = 0f }
+                else runCounterBar(Photos.intervalSec(this) * 1000L)
                 crossfade(bmp)
             }
         }
