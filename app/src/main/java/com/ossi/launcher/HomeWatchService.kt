@@ -72,7 +72,8 @@ class HomeWatchService : AccessibilityService() {
                 }
                 if (cls.contains("Home", ignoreCase = true)) launchHome()
             }
-            pkg == packageName -> endSession()
+            // Ossi in front again ends the session (not in the first seconds: that is Ossi itself starting it)
+            pkg == packageName -> if (SystemClock.elapsedRealtime() - sessionStart > 3000) endSession()
             // Another real app in front (YouTube, Ossi TV…): the Amazon session is over.
             isRealApp(pkg) -> endSession()
         }
@@ -175,10 +176,17 @@ class HomeWatchService : AccessibilityService() {
         private const val SESSION_MAX = 6_000L
         @Volatile private var sessionStart = 0L
 
-        private fun inSession() = sessionStart > 0 && SystemClock.elapsedRealtime() - sessionStart < SESSION_MAX
+        @Volatile private var sessionLen = SESSION_MAX
+        private fun inSession() = sessionStart > 0 && SystemClock.elapsedRealtime() - sessionStart < sessionLen
         private fun endSession() { sessionStart = 0; phase = 0 }
 
         /** Called before opening Amazon pages on purpose (Appstore, Fire TV settings): don't replace them. */
-        fun allowAmazon() { sessionStart = SystemClock.elapsedRealtime(); phase = 0 }
+        fun allowAmazon() { sessionLen = SESSION_MAX; sessionStart = SystemClock.elapsedRealtime(); phase = 0 }
+
+        /**
+         * "Amazon mode": Amazon's own screen stays open (Appstore, app updates, downloads).
+         * Ends when Ossi Launcher is opened again (e.g. from Amazon's app row) or after [ms].
+         */
+        fun amazonMode(ms: Long) { sessionLen = ms; sessionStart = SystemClock.elapsedRealtime(); phase = 1 }
     }
 }

@@ -127,6 +127,7 @@ object T {
         "o_mrot" to "تبديل الفريق كل",
         "p_local" to "الوقت المحلي", "p_meaning" to "المعنى:",
         "v_running" to "شغّال", "v_stopped" to "متوقف",
+        "tool_amazon" to "واجهة أمازون", "amazon_mode_hint" to "واجهة أمازون مفتوحة ٣٠ دقيقة (Appstore والتحديثات). للرجوع: افتح Ossi Launcher من تطبيقات أمازون",
     )
 
     private val de = mapOf(
@@ -241,6 +242,7 @@ object T {
         "o_mrot" to "Team wechseln alle",
         "p_local" to "Ortszeit", "p_meaning" to "Bedeutung:",
         "v_running" to "an", "v_stopped" to "aus",
+        "tool_amazon" to "Amazon-Oberfläche", "amazon_mode_hint" to "Amazon-Oberfläche 30 Min. offen (Appstore, Updates). Zurück: Ossi Launcher in Amazons Apps öffnen",
     )
 
     private val en = mapOf(
@@ -355,6 +357,7 @@ object T {
         "o_mrot" to "Switch team every",
         "p_local" to "Local time", "p_meaning" to "Meaning:",
         "v_running" to "on", "v_stopped" to "off",
+        "tool_amazon" to "Amazon screen", "amazon_mode_hint" to "Amazon screen open for 30 min (Appstore, updates). Back: open Ossi Launcher from Amazon\u0027s apps",
     )
 
     private val all = mapOf("ar" to ar, "de" to de, "en" to en)

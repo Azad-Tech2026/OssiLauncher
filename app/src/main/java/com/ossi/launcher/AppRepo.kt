@@ -64,6 +64,7 @@ object AppRepo {
     const val TOOL_FILES = "tool.files"
     const val TOOL_CLEAN = "tool.clean"
     const val TOOL_PRAYER = "tool.prayer"
+    const val TOOL_AMAZON = "tool.amazon"
 
     private fun tools(ctx: Context): List<AppEntry> {
         fun icon(res: Int) = ctx.getDrawable(res)?.mutate()?.apply { setTint(Prefs.accent) }
@@ -71,6 +72,7 @@ object AppRepo {
             AppEntry(TOOL_FILES, T.s("tool_files"), null, icon(R.drawable.ic_folder)),
             AppEntry(TOOL_CLEAN, T.s("tool_clean"), null, icon(R.drawable.ic_clean)),
             AppEntry(TOOL_PRAYER, T.s("tool_prayer"), null, ctx.getDrawable(R.drawable.ic_prayer)),
+            AppEntry(TOOL_AMAZON, T.s("tool_amazon"), null, icon(R.drawable.ic_home)),
         )
     }
 
@@ -83,7 +85,20 @@ object AppRepo {
         return true
     }
 
+    /** Opens Amazon's own screen and lets it stay (Appstore, updates) until Ossi is opened again or 30 min pass. */
+    fun openAmazon(ctx: Context) {
+        HomeWatchService.amazonMode(30 * 60_000L)
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            .setClassName(HomeWatchService.AMAZON_HOME, "com.amazon.tv.launcher.ui.HomeActivity_vNext")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { ctx.startActivity(i) } catch (_: Throwable) {
+            try { ctx.packageManager.getLaunchIntentForPackage(HomeWatchService.AMAZON_HOME)?.let { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } catch (_: Throwable) {}
+        }
+        Ui.toast(ctx, T.s("amazon_mode_hint"))
+    }
+
     fun launch(ctx: Context, pkg: String) {
+        if (pkg == TOOL_AMAZON) { openAmazon(ctx); return }
         if (pkg.startsWith("tool.") && launchTool(ctx, pkg)) return
         val pm = ctx.packageManager
         val i = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
