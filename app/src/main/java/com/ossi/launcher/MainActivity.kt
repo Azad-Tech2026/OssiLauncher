@@ -867,8 +867,8 @@ class MainActivity : Activity() {
                 photosPaused = when (code) { KeyEvent.KEYCODE_MEDIA_PLAY -> false; KeyEvent.KEYCODE_MEDIA_PAUSE -> true; else -> !photosPaused }
                 main.removeCallbacks(nextPhoto)
                 val iv = Photos.intervalSec(this)
-                if (photosPaused) { counterBar.animate().cancel(); flash("⏸") }
-                else { flash("▶"); if (iv > 0) { main.postDelayed(nextPhoto, iv * 1000L); runCounterBar(iv * 1000L) } }
+                if (photosPaused) counterBar.animate().cancel()
+                else if (iv > 0) { main.postDelayed(nextPhoto, iv * 1000L); runCounterBar(iv * 1000L) }
                 updateCounter()
             }
             else -> return false
@@ -882,24 +882,6 @@ class MainActivity : Activity() {
         showPhoto((photoIndex + d).mod(photos.size))
         val iv = Photos.intervalSec(this)
         if (iv > 0 && !photosPaused) main.postDelayed(nextPhoto, iv * 1000L)
-        flash(if (d > 0) "⏩" else "⏪")
-    }
-
-    /** Big symbol in the middle that fades out (⏸ ▶ ⏩ ⏪). */
-    private var flashView: TextView? = null
-    private fun flash(sym: String) {
-        val v = flashView ?: Ui.text(this, "", 64f, bold = true).apply {
-            gravity = Gravity.CENTER
-            setShadowLayer(dp(10f).toFloat(), 0f, 0f, 0xAA000000.toInt())
-            root.addView(this, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-            flashView = this
-        }
-        v.text = sym
-        v.animate().cancel()
-        v.alpha = 1f; v.scaleX = 0.8f; v.scaleY = 0.8f
-        v.animate().scaleX(1f).scaleY(1f).setDuration(150).withEndAction {
-            v.animate().alpha(0f).setStartDelay(500).setDuration(400).start()
-        }.start()
     }
 
     private fun showNextPhoto() {
