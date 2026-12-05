@@ -87,20 +87,13 @@ class MainActivity : Activity() {
     }
 
     private fun dp(v: Float) = Ui.dp(this, v)
+    private val ROW = "dock-row"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
         settingsVersion = Prefs.version
-        val loc = T.locale()
-        val sec = if (Prefs.clockSeconds) ":ss" else ""
-        timeFmt = SimpleDateFormat(if (Prefs.clock24) "HH:mm$sec" else "h:mm$sec a", loc)
-        val patterns = when (Prefs.lang) {
-            "de" -> listOf("EEEE, d. MMMM", "dd.MM.yyyy", "EEEE, dd.MM.", "d. MMMM yyyy")
-            "en" -> listOf("EEEE, d MMMM", "dd/MM/yyyy", "EEEE, dd/MM", "d MMMM yyyy")
-            else -> listOf("EEEE، d MMMM", "dd/MM/yyyy", "EEEE، dd/MM", "d MMMM yyyy")
-        }
-        dateFmt = SimpleDateFormat(patterns[Prefs.dateFormat.coerceIn(0, 3)], loc)
+        makeFormats()
 
         root = FrameLayout(this).apply { clipChildren = false }
         Ui.direction(root)
@@ -114,6 +107,10 @@ class MainActivity : Activity() {
         root.addView(buildTopBar(), FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         root.addView(buildHero(), FrameLayout.LayoutParams(dp(520f), -2, Gravity.TOP or Gravity.START).apply {
             topMargin = dp(if (Prefs.bigClock) 86f else 106f); marginStart = dp(46f)
+        })
+
+        root.addView(buildCards(), FrameLayout.LayoutParams(dp(272f), -2, Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(92f); marginEnd = dp(30f)
         })
 
         root.addView(buildCounter(), FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
@@ -168,14 +165,24 @@ class MainActivity : Activity() {
             clipChildren = false; clipToPadding = false
             setPadding(dp(30f), dp(8f), dp(30f), dp(8f))
         }
+        // Logo + buttons scroll if the screen is narrow, so the clock always keeps its full width.
+        val chipsScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false; clipChildren = false; clipToPadding = false
+        }
+        val chips = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false; clipToPadding = false
+            setPadding(0, dp(6f), 0, dp(6f))
+        }
+        chipsScroll.addView(chips)
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         // Round logo with a transparent background (no square around it).
-        bar.addView(logo, LinearLayout.LayoutParams(dp(64f), dp(64f)).apply { marginEnd = dp(20f) })
+        chips.addView(logo, LinearLayout.LayoutParams(dp(64f), dp(64f)).apply { marginEnd = dp(20f) })
         // Order: Settings, update status, Photos, My apps, Wi-Fi
-        bar.addView(Ui.navChip(this, T.s("settings"), getDrawable(R.drawable.ic_settings)) {
+        chips.addView(Ui.navChip(this, T.s("settings"), getDrawable(R.drawable.ic_settings)) {
             startActivity(Intent(this, SettingsActivity::class.java))
         })
         // Next to Settings: "Up to date ✓" or, when a new release exists, "New update ⬇" (highlighted).
@@ -186,35 +193,240 @@ class MainActivity : Activity() {
             v.animate().scaleX(if (has) 1.07f else 1f).scaleY(if (has) 1.07f else 1f).setDuration(110).start()
             styleUpdateChip(has)
         }
-        bar.addView(updateChip)
+        chips.addView(updateChip)
         styleUpdateChip(false)
 
-        bar.addView(Ui.navChip(this, T.s("photos"), getDrawable(R.drawable.ic_photo)) {
+        chips.addView(Ui.navChip(this, T.s("photos"), getDrawable(R.drawable.ic_photo)) {
             startActivity(Intent(this, PhotosActivity::class.java))
         })
-        bar.addView(Ui.navChip(this, T.s("my_apps"), getDrawable(R.drawable.ic_apps)) {
+        chips.addView(Ui.navChip(this, T.s("my_apps"), getDrawable(R.drawable.ic_apps)) {
             startActivity(Intent(this, AllAppsActivity::class.java))
         })
-        bar.addView(Ui.navChip(this, T.s("wifi"), getDrawable(R.drawable.ic_wifi)) {
+        chips.addView(Ui.navChip(this, T.s("wifi"), getDrawable(R.drawable.ic_wifi)) {
             startActivity(Intent(this, NetworkActivity::class.java))
         })
-        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        bar.addView(chipsScroll, LinearLayout.LayoutParams(0, -2, 1f))
 
+        // Clock (+ date) and the weather beside it, always left-to-right: [time/date] | [weather]
+        val area = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
         if (!Prefs.bigClock) {
             val clockCol = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = if (Prefs.dateCentered) Gravity.CENTER_HORIZONTAL else Gravity.END
+                gravity = if (Prefs.dateCentered) Gravity.CENTER_HORIZONTAL else Gravity.START
             }
-            clock = Ui.text(this, "", 30f * Prefs.clockScale).apply { includeFontPadding = false }.also { Ui.styleClock(this, it) }
+            clock = Ui.text(this, "", (if (Prefs.clockStyle == 6) 34f else 30f) * Prefs.clockScale).apply {
+                includeFontPadding = false; setSingleLine(true)
+            }.also { Ui.styleClock(this, it) }
             clockCol.addView(clock)
             if (Prefs.showDate) {
-                date = Ui.text(this, "", 13f * Prefs.clockScale * Prefs.dateScale).also { Ui.styleDate(this, it) }
+                date = Ui.text(this, "", 13f * Prefs.clockScale * Prefs.dateScale).apply { setSingleLine(true) }.also { Ui.styleDate(this, it) }
                 clockCol.addView(date, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(2f) })
             }
             Ui.clockCard(this, clockCol)
-            bar.addView(clockCol)
+            area.addView(clockCol)
         }
+        if (Weather.shown) {
+            if (!Prefs.bigClock) area.addView(View(this).apply { setBackgroundColor(0x66FFFFFF) },
+                LinearLayout.LayoutParams(dp(1f), dp(42f)).apply { marginStart = dp(14f); marginEnd = dp(14f) })
+            val wcol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            weatherTemp = Ui.text(this, "", 22f * Prefs.clockScale, bold = true, shadow = true).apply { setSingleLine(true) }
+            weatherCity = Ui.text(this, "", 11f, color = 0xDDFFFFFF.toInt(), shadow = true).apply { setSingleLine(true); maxWidth = dp(110f) }
+            wcol.addView(weatherTemp); wcol.addView(weatherCity)
+            wcol.visibility = View.GONE
+            weatherBox = wcol
+            area.addView(wcol)
+        }
+        bar.addView(area, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(16f) })
         return bar
+    }
+
+    // ---------------- home cards: next prayer, favourite teams ----------------
+    private lateinit var cardsBox: LinearLayout
+    private var prayerCard: LinearLayout? = null
+    private var pName: TextView? = null
+    private var pTime: TextView? = null
+    private var pLeft: TextView? = null
+    private var pAt = 0L
+    private var matchCard: LinearLayout? = null
+    private var games: List<Matches.Game> = emptyList()
+    private var gameIndex = 0
+    private var lastGames = 0L
+
+    private fun cardBg(focused: Boolean) = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+        intArrayOf(0xE614234A.toInt(), 0xF00B1430.toInt())).apply {
+        cornerRadius = dp(16f).toFloat()
+        setStroke(dp(if (focused) 2.5f else 1f), if (focused) Ui.accent else 0x2EFFFFFF)
+    }
+
+    private fun focusable(card: LinearLayout, art: android.graphics.drawable.Drawable? = null, onClick: () -> Unit) {
+        card.isFocusable = true; card.isClickable = true
+        fun bg(f: Boolean) = if (art == null) cardBg(f) else android.graphics.drawable.LayerDrawable(arrayOf(cardBg(f), art))
+        card.background = bg(false)
+        card.setOnFocusChangeListener { v, has ->
+            v.background = bg(has)
+            v.animate().scaleX(if (has) 1.04f else 1f).scaleY(if (has) 1.04f else 1f).setDuration(110).start()
+        }
+        card.setOnClickListener { onClick() }
+    }
+
+    private fun buildCards(): LinearLayout {
+        cardsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false }
+        if (Prefs.int("pCardOn", 0) == 0) {
+            // [next prayer · name · time]   [time left]   over a small mosque drawing
+            val c = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
+            }
+            focusable(c, MosqueDrawable(false).apply { alpha = 110 }) { startActivity(Intent(this, PrayerActivity::class.java)) }
+            val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            left.addView(Ui.text(this, "🕌 " + T.s("p_next"), 10f, color = 0xCCFFFFFF.toInt()))
+            pName = Ui.text(this, "", 19f, bold = true); left.addView(pName)
+            pTime = Ui.text(this, "", 13f, bold = true).apply { textDirection = View.TEXT_DIRECTION_LTR }; left.addView(pTime)
+            c.addView(left, LinearLayout.LayoutParams(0, -2, 1f))
+            val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            right.addView(Ui.text(this, T.s("p_left"), 10f, color = 0xCCFFFFFF.toInt()))
+            pLeft = Ui.text(this, "", 22f, bold = true, color = Gold.LIGHT).apply { textDirection = View.TEXT_DIRECTION_LTR }
+            right.addView(pLeft)
+            c.addView(right)
+            c.visibility = View.GONE
+            prayerCard = c
+            cardsBox.addView(c, LinearLayout.LayoutParams(-1, dp(84f)).apply { bottomMargin = dp(10f) })
+        }
+        if (Prefs.int("mCardOn", 0) == 0) {
+            val c = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14f), dp(8f), dp(14f), dp(8f))
+            }
+            focusable(c) { Matches.openInOssiTv(this) }
+            c.visibility = View.GONE
+            matchCard = c
+            cardsBox.addView(c, LinearLayout.LayoutParams(-1, dp(92f)))
+        }
+        return cardsBox
+    }
+
+    private val cardTick = object : Runnable {
+        override fun run() {
+            val left = pLeft
+            if (left != null && pAt > 0) {
+                if (System.currentTimeMillis() >= pAt) refreshPrayerCard() else left.text = Gold.countdown(pAt)
+            }
+            main.postDelayed(this, 1000L - System.currentTimeMillis() % 1000L)
+        }
+    }
+
+    private fun refreshCards() {
+        refreshPrayerCard()
+        loadGames()
+        main.removeCallbacks(cardTick)
+        if (prayerCard != null) main.post(cardTick)
+    }
+
+    private fun refreshPrayerCard() {
+        val c = prayerCard ?: return
+        val p = Prayer.place()
+        if (p == null) { c.visibility = View.GONE; return }
+        val (i, at) = Prayer.next(p)
+        pAt = at
+        pName?.text = T.s(Prayer.NAMES[i])
+        pTime?.text = Gold.clock(at, java.util.TimeZone.getTimeZone(p.tz))
+        pLeft?.text = Gold.countdown(at)
+        c.visibility = View.VISIBLE
+    }
+
+    private fun loadGames() {
+        val c = matchCard ?: return
+        if (Matches.teams().isEmpty()) { c.visibility = View.GONE; return }
+        if (System.currentTimeMillis() - lastGames < 60_000L && games.isNotEmpty()) { showGame(); return }
+        lastGames = System.currentTimeMillis()
+        Matches.games(this) { list ->
+            if (isFinishing) return@games
+            games = list
+            if (list.isEmpty()) { c.visibility = View.GONE; return@games }
+            gameIndex = gameIndex.coerceIn(0, list.size - 1)
+            showGame()
+        }
+    }
+
+    private val nextGame = Runnable { gameIndex++; showGame() }
+
+    /** One match at a time; with several teams they take turns every 8 seconds. */
+    private fun showGame() {
+        val c = matchCard ?: return
+        main.removeCallbacks(nextGame)
+        if (games.isEmpty()) return
+        val g = games[gameIndex.mod(games.size)]
+        c.removeAllViews()
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        head.addView(Ui.text(this, "⚽ " + T.s("m_title"), 10f, color = 0xCCFFFFFF.toInt()), LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(Ui.text(this, Matches.dayLabel(g.start), 10f, bold = true, color = if (g.state == "in") 0xFFFF5370.toInt() else 0xCCFFFFFF.toInt()))
+        c.addView(head)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+        }
+        row.addView(teamView(g.home), LinearLayout.LayoutParams(0, -2, 1f))
+        val mid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val big = when (g.state) {
+            "pre" -> SimpleDateFormat(if (Prefs.clock24) "HH:mm" else "h:mm a", java.util.Locale.US).format(Date(g.start))
+            else -> "${g.home.score} - ${g.away.score}"
+        }
+        mid.addView(Ui.text(this, big, 17f, bold = true))
+        val sub = when (g.state) { "in" -> "● " + T.s("m_live"); "post" -> T.s("m_final"); else -> g.competition }
+        mid.addView(Ui.text(this, sub, 9f, color = if (g.state == "in") 0xFFFF5370.toInt() else 0xCCFFFFFF.toInt()).apply { maxLines = 1 })
+        row.addView(mid, LinearLayout.LayoutParams(dp(84f), -2))
+        row.addView(teamView(g.away), LinearLayout.LayoutParams(0, -2, 1f))
+        c.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4f) })
+        if (games.size > 1) {
+            val dots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+            for (k in games.indices) dots.addView(View(this).apply {
+                background = GradientDrawable().apply { cornerRadius = dp(3f).toFloat(); setColor(if (k == gameIndex.mod(games.size)) 0xFFFFFFFF.toInt() else 0x66FFFFFF) }
+            }, LinearLayout.LayoutParams(dp(if (k == gameIndex.mod(games.size)) 12f else 5f), dp(5f)).apply { marginStart = dp(2f); marginEnd = dp(2f) })
+            c.addView(dots, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3f) })
+            main.postDelayed(nextGame, 8000)
+        }
+        c.visibility = View.VISIBLE
+    }
+
+    private fun teamView(s: Matches.Side): LinearLayout {
+        val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val badge = TextView(this).apply {
+            text = s.abbr.take(3); textSize = 9f; setTextColor(0xFFFFFFFF.toInt()); gravity = Gravity.CENTER
+            typeface = Fonts.get(true)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x33FFFFFF) }
+        }
+        val frame = FrameLayout(this)
+        frame.addView(badge, FrameLayout.LayoutParams(-1, -1))
+        val logo = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        frame.addView(logo, FrameLayout.LayoutParams(-1, -1))
+        if (s.logo.isNotBlank()) Net.bitmap(this, s.logo, "logo_" + s.logo.hashCode()) { b ->
+            if (b != null) { logo.setImageBitmap(b); badge.visibility = View.GONE }
+        }
+        v.addView(frame, LinearLayout.LayoutParams(dp(30f), dp(30f)))
+        v.addView(Ui.text(this, s.name, 10f, bold = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2f) })
+        return v
+    }
+
+    // ---------------- weather ----------------
+    private var weatherBox: View? = null
+    private var weatherTemp: TextView? = null
+    private var weatherCity: TextView? = null
+    private var lastWeather = 0L
+
+    private fun loadWeather(force: Boolean = false) {
+        val box = weatherBox ?: return
+        if (!force && System.currentTimeMillis() - lastWeather < 10 * 60_000L) return
+        lastWeather = System.currentTimeMillis()
+        Weather.current(this) { now, place ->
+            if (isFinishing || now == null) return@current
+            weatherTemp?.text = Weather.icon(now.code, now.day) + " " + now.temp + "°"
+            weatherCity?.text = place?.name ?: ""
+            box.visibility = View.VISIBLE
+        }
     }
 
     private fun buildHero(): LinearLayout {
@@ -253,8 +465,14 @@ class MainActivity : Activity() {
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         })
+        makeFormats()
         updateClock()
+        main.removeCallbacks(secondTick)
         if (Prefs.clockSeconds) main.post(secondTick)
+        loadWeather()
+        Adhan.launcherVisible = true
+        Adhan.schedule(this)
+        refreshCards()
         AppRepo.refreshIfChanged(this)
         if (builtVersion != AppRepo.version) buildDock()
         restoreFocus()
@@ -274,6 +492,9 @@ class MainActivity : Activity() {
         main.removeCallbacks(nextPhoto)
         main.removeCallbacks(secondTick)
         main.removeCallbacks(updatePoll)
+        main.removeCallbacks(cardTick)
+        main.removeCallbacks(nextGame)
+        Adhan.launcherVisible = false
         PhotoHost.release(photoListener)
         rememberFocus()
     }
@@ -299,9 +520,24 @@ class MainActivity : Activity() {
     }
 
     private fun openSettings(action: String) {
-        HomeWatchService.pause()
+        HomeWatchService.allowAmazon()
         try { startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: Throwable) { AppRepo.openSystemSettings(this) }
+    }
+
+    /** Time and date formats from the settings (re-read on every resume, so changes always apply). */
+    private fun makeFormats() {
+        val foreign = Prefs.int("dateLang", 0) == 1
+        val loc = if (foreign) java.util.Locale.ENGLISH else T.locale()
+        val sec = if (Prefs.clockSeconds) ":ss" else ""
+        timeFmt = SimpleDateFormat(if (Prefs.clock24) "HH:mm$sec" else "h:mm$sec a", loc)
+        val patterns = when {
+            foreign -> listOf("EEE, MMM d", "dd/MM/yyyy", "EEE, dd/MM", "d MMM yyyy")
+            Prefs.lang == "de" -> listOf("EEEE, d. MMMM", "dd.MM.yyyy", "EEEE, dd.MM.", "d. MMMM yyyy")
+            Prefs.lang == "en" -> listOf("EEEE, d MMMM", "dd/MM/yyyy", "EEEE, dd/MM", "d MMMM yyyy")
+            else -> listOf("EEEE، d MMMM", "dd/MM/yyyy", "EEEE، dd/MM", "d MMMM yyyy")
+        }
+        dateFmt = SimpleDateFormat(patterns[Prefs.dateFormat.coerceIn(0, 3)], loc)
     }
 
     private fun updateClock() {
@@ -320,22 +556,77 @@ class MainActivity : Activity() {
 
     // ---------------- main app + dock ----------------
 
+    /** Dock items in order, whatever the look (the "two rows" look nests them in rows). */
+    private fun dockItems(): List<View> {
+        val out = ArrayList<View>()
+        for (i in 0 until dock.childCount) {
+            val v = dock.getChildAt(i)
+            if (v.tag == ROW) { val r = v as LinearLayout; for (k in 0 until r.childCount) out += r.getChildAt(k) } else out += v
+        }
+        return out
+    }
+
     private fun buildDock() {
         dock.removeAllViews()
-        for (pkg in AppRepo.pinned(this)) {
-            val app = AppRepo.find(this, pkg) ?: continue
-            val item = Ui.dockItem(this, app.label, app.icon ?: app.banner,
-                onClick = { if (moving == null) AppRepo.launch(this, pkg) })
+        val look = Prefs.int("dockStyle", 0).coerceIn(0, 4)
+        dock.orientation = if (look == 4) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        dock.gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
+        dock.background = null
+        dock.setPadding(dp(30f), dp(30f), dp(30f), dp(8f))
+        (dock.parent as? HorizontalScrollView)?.let { sc ->
+            sc.isFillViewport = look != 1
+            dock.layoutParams = FrameLayout.LayoutParams(if (look == 1) -2 else -1, -2, Gravity.CENTER_HORIZONTAL)
+        }
+        if (look == 1) {
+            // one frosted glass bar around the icons (the names pop up above it)
+            val glass = GradientDrawable().apply { cornerRadius = dp(30f).toFloat(); setColor(0x26FFFFFF); setStroke(dp(1f), 0x38FFFFFF) }
+            dock.background = android.graphics.drawable.InsetDrawable(glass, 0, dp(40f), 0, 0)
+            dock.setPadding(dp(16f), dp(8f), dp(16f), dp(10f))
+        }
+        val pinned = AppRepo.pinned(this).mapNotNull { pkg -> AppRepo.find(this, pkg)?.let { pkg to it } }
+        var row1: LinearLayout? = null; var row2: LinearLayout? = null
+        if (look == 4) {
+            row1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; clipChildren = false; tag = ROW }
+            row2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; clipChildren = false; tag = ROW }
+            dock.addView(row1, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(10f) })
+            dock.addView(row2, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        }
+        pinned.forEachIndexed { n, (pkg, app) ->
+            val click = { if (moving == null) AppRepo.launch(this, pkg) }
+            val sub = if (pkg == AppRepo.TOOL_PRAYER) prayerLine() else null
+            val item = when (look) {
+                0 -> Ui.dockItem(this, app.label, app.icon ?: app.banner, onClick = click)
+                4 -> if (n < 3) Ui.dockAlt(this, 2, app.label, app.icon ?: app.banner, false, sub, onClick = click)
+                     else Ui.dockAlt(this, 3, app.label, app.icon ?: app.banner, false, null, small = true, onClick = click)
+                else -> Ui.dockAlt(this, look, app.label, app.icon ?: app.banner, false, sub, onClick = click)
+            }
             item.tag = pkg
             item.setOnLongClickListener { startMove(pkg); true }
             item.setOnKeyListener { _, code, ev ->
                 if (code == KeyEvent.KEYCODE_MENU && ev.action == KeyEvent.ACTION_UP && moving == null) { appOptions(pkg); true } else false
             }
-            dock.addView(item)
+            when {
+                look == 4 && n < 3 -> row1!!.addView(item)
+                look == 4 -> row2!!.addView(item)
+                else -> dock.addView(item)
+            }
         }
-        dock.addView(Ui.dockItem(this, T.s("add_app"), getDrawable(R.drawable.ic_add), tintIcon = true,
-            onClick = { startActivity(Intent(this, AllAppsActivity::class.java).putExtra(AllAppsActivity.EXTRA_PICK, true)) }))
+        val addClick = { startActivity(Intent(this, AllAppsActivity::class.java).putExtra(AllAppsActivity.EXTRA_PICK, true)) }
+        val add = when (look) {
+            0 -> Ui.dockItem(this, T.s("add_app"), getDrawable(R.drawable.ic_add), tintIcon = true, onClick = addClick)
+            2 -> Ui.dockAlt(this, 3, T.s("add_app"), getDrawable(R.drawable.ic_add), true, null, onClick = addClick)
+            4 -> Ui.dockAlt(this, 3, T.s("add_app"), getDrawable(R.drawable.ic_add), true, null, small = true, onClick = addClick)
+            else -> Ui.dockAlt(this, look, T.s("add_app"), getDrawable(R.drawable.ic_add), true, null, onClick = addClick)
+        }
+        if (look == 4) row2!!.addView(add) else dock.addView(add)
         builtVersion = AppRepo.version
+    }
+
+    /** Small line on the prayer card in the dock: "Fajr 06:07". */
+    private fun prayerLine(): String? {
+        val p = Prayer.place() ?: return null
+        val (i, at) = Prayer.next(p)
+        return T.s(Prayer.NAMES[i]) + "  " + Gold.clock(at, java.util.TimeZone.getTimeZone(p.tz))
     }
 
     // ---- move mode: long-press OK on an app, then ◀ ▶ to move it, OK to drop ----
@@ -348,8 +639,7 @@ class MainActivity : Activity() {
     }
 
     private fun markMoving() {
-        for (i in 0 until dock.childCount) {
-            val v = dock.getChildAt(i)
+        for (v in dockItems()) {
             val m = v.tag == moving
             v.alpha = if (moving == null || m) 1f else 0.55f
             v.animate().translationY(if (m) -dp(14f).toFloat() else 0f).setDuration(120).start()
@@ -365,7 +655,7 @@ class MainActivity : Activity() {
         list.removeAt(i); list.add(j, pkg)
         AppRepo.savePinned(this, list)
         buildDock()
-        for (k in 0 until dock.childCount) if (dock.getChildAt(k).tag == pkg) { lastFocus = k; dock.getChildAt(k).requestFocus() }
+        dockItems().forEachIndexed { k, v -> if (v.tag == pkg) { lastFocus = k; v.requestFocus() } }
         markMoving()
     }
 
@@ -418,14 +708,15 @@ class MainActivity : Activity() {
     private fun rememberFocus() {
         focusOnUpdate = focusOnUpdate || updateChip.hasFocus()
         val f = currentFocus ?: return
-        val i = dock.indexOfChild(f)
+        val i = dockItems().indexOf(f)
         if (i >= 0) lastFocus = i
     }
 
     private fun restoreFocus() {
         if (focusOnUpdate) { focusOnUpdate = false; updateChip.post { updateChip.requestFocus() }; return }
         dock.post {
-            dock.getChildAt(lastFocus.coerceIn(0, maxOf(0, dock.childCount - 1)))?.requestFocus()
+            val items = dockItems()
+            items.getOrNull(lastFocus.coerceIn(0, maxOf(0, items.size - 1)))?.requestFocus()
         }
     }
 

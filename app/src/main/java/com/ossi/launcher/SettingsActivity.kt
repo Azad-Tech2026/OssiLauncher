@@ -38,18 +38,37 @@ class SettingsActivity : Activity() {
 
     private fun dp(v: Float) = Ui.dp(this, v)
 
-    private val tabs = listOf(
-        Tab("sec_general", R.drawable.ic_tune) { fillGeneral() },
-        Tab("sec_clock", R.drawable.ic_clock) { fillClock() },
-        Tab("sec_theme", R.drawable.ic_palette) { fillTheme() },
-        Tab("sec_home", R.drawable.ic_home) { fillHome() },
-        Tab("sec_photos", R.drawable.ic_photo) { fillPhotos() },
-        Tab("sec_system", R.drawable.ic_info) { fillSystem() },
-    )
+    /** Opened from the prayer screen: only the prayer settings, in gold. */
+    private val prayerMode by lazy { intent.getStringExtra(EXTRA_MODE) == MODE_PRAYER }
+
+    private val tabs by lazy {
+        if (prayerMode) listOf(
+            Tab("ps_adhan", R.drawable.ic_volume) { fillAdhan() },
+            Tab("ps_city", R.drawable.ic_place) { fillPrayerCity() },
+            Tab("ps_method", R.drawable.ic_compass) { fillMethod() },
+            Tab("ps_adjust", R.drawable.ic_timer) { fillAdjust() },
+            Tab("ps_duas", R.drawable.ic_book) { fillDuas() },
+            Tab("ps_card", R.drawable.ic_home) { fillPrayerCard() },
+        ) else listOf(
+            Tab("sec_general", R.drawable.ic_tune) { fillGeneral() },
+            Tab("sec_clock", R.drawable.ic_clock) { fillClock() },
+            Tab("sec_theme", R.drawable.ic_palette) { fillTheme() },
+            Tab("sec_home", R.drawable.ic_home) { fillHome() },
+            Tab("sec_photos", R.drawable.ic_photo) { fillPhotos() },
+            Tab("sec_weather", R.drawable.ic_cloud) { fillWeather() },
+            Tab("sec_system", R.drawable.ic_info) { fillSystem() },
+        )
+    }
+
+    companion object {
+        const val EXTRA_MODE = "mode"
+        const val MODE_PRAYER = "prayer"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
+        if (prayerMode) Ui.accentOverride = Gold.GOLD
         build(savedInstanceState?.getInt("tab") ?: 0, savedInstanceState?.getInt("row") ?: -1)
     }
 
@@ -61,7 +80,16 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (prayerMode) Ui.accentOverride = Gold.GOLD
         rows.forEach { it.refresh() }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (prayerMode) {
+            Ui.accentOverride = null
+            Adhan.schedule(this)   // times / adhan settings may have changed
+        }
     }
 
     private fun focusedRow(): Int = rows.indexOfFirst { it.view.hasFocus() }
@@ -71,7 +99,7 @@ class SettingsActivity : Activity() {
     private fun build(tab: Int, row: Int) {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            background = if (prayerMode) MosqueDrawable(true) else GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0xFF0B1020.toInt(), 0xFF121833.toInt(), 0xFF0B1020.toInt()))
             setPadding(dp(36f), dp(30f), dp(36f), dp(30f))
         }
@@ -79,14 +107,17 @@ class SettingsActivity : Activity() {
 
         // Tabs column
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(Ui.text(this, T.s("settings"), 28f, bold = true).apply { setPadding(dp(8f), 0, dp(8f), dp(18f)) })
+        col.addView(Ui.text(this, T.s(if (prayerMode) "prayer_settings" else "settings"), 28f, bold = true).apply { setPadding(dp(8f), 0, dp(8f), dp(18f)) })
         tabViews = tabs.mapIndexed { i, t -> tabView(i, t).also { col.addView(it) } }
         page.addView(col, LinearLayout.LayoutParams(dp(250f), -1))
 
         // Panel
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply { cornerRadius = dp(22f).toFloat(); setColor(0x14FFFFFF) }
+            background = GradientDrawable().apply {
+                cornerRadius = dp(22f).toFloat(); setColor(if (prayerMode) 0x990C1A3A.toInt() else 0x14FFFFFF)
+                if (prayerMode) setStroke(dp(1f), 0x33FFFFFF)
+            }
             setPadding(dp(30f), dp(24f), dp(30f), 0)
         }
         panelTitle = Ui.text(this, "", 24f, bold = true)
@@ -180,13 +211,14 @@ class SettingsActivity : Activity() {
     private fun fillClock() {
         option("o_c24", listOf(T.s("v_24"), T.s("v_12")), key = "clock24")
         option("o_csec", listOf(T.s("v_no"), T.s("v_yes")), key = "clockSec")
-        option("o_cstyle", listOf("v_cs_light", "v_cs_bold", "v_cs_neon", "v_cs_grad", "v_cs_digital", "v_cs_glass").map(T::s), key = "clockStyle")
+        option("o_cstyle", listOf("v_cs_light", "v_cs_bold", "v_cs_neon", "v_cs_grad", "v_cs_digital", "v_cs_glass", "v_cs_morph").map(T::s), key = "clockStyle")
         option("o_ccolor", listOf("v_accentc", "v_white", "v_gold", "v_silver").map(T::s), key = "clockColor",
             colorOf = { i -> intArrayOf(Ui.accent, 0xFFFFFFFF.toInt(), 0xFFFFC857.toInt(), 0xFFD7DEE8.toInt())[i] })
         option("o_csize", sizes(), key = "clockSize", def = 1)
         option("o_date", onOff(), key = "showDate")
         option("o_dsize", sizes(), key = "dateSize")
         option("o_dalign", listOf(T.s("v_da_side"), T.s("v_da_center")), key = "dateAlign")
+        option("o_dlang", listOf(T.s("v_dl_app"), T.s("v_dl_en")), key = "dateLang")
         option("o_dfmt", listOf("v_df_names", "v_df_nums", "v_df_daynums", "v_df_year").map(T::s), key = "dateFmt")
         option("o_dcolor", listOf("v_dc_same", "v_accentc", "v_white", "v_gold", "v_silver").map(T::s), key = "dateColor",
             colorOf = { i -> intArrayOf(Prefs.clockColor, Ui.accent, 0xFFFFFFFF.toInt(), 0xFFFFC857.toInt(), 0xFFD7DEE8.toInt())[i] })
@@ -203,6 +235,9 @@ class SettingsActivity : Activity() {
     }
 
     private fun fillHome() {
+        option("o_dock", listOf("v_dock_classic", "v_dock_glass", "v_dock_cards", "v_dock_circles", "v_dock_rows").map(T::s), key = "dockStyle")
+        option("o_pcard", onOff(), key = "pCardOn")
+        option("o_mcard", onOff(), key = "mCardOn")
         option("o_greet", onOff(), key = "greeting")
         action("o_name", value = { Prefs.userName.ifBlank { T.s("v_none") } }) { editName() }
     }
@@ -232,6 +267,76 @@ class SettingsActivity : Activity() {
             }
         }
         action("o_ver", value = { Updater.installedName(this) }) { }
+    }
+
+    private fun fillWeather() {
+        action("o_wcity", value = { Weather.place()?.name ?: T.s("v_auto") }) {
+            CityPicker.show(this, T.s("o_wcity")) { p -> Weather.setPlace(p); Net.cache(this).edit().remove("wNow").apply(); rows.forEach { it.refresh() } }
+        }
+        option("o_wunit", listOf("°C", "°F"), key = "wUnit", set = { Prefs.setInt("wUnit", it); Net.cache(this).edit().remove("wNow").apply() })
+        option("o_wshow", onOff(), key = "weatherOn")
+        for (i in 0..2) action("o_team${i + 1}", value = { Matches.team(i)?.name ?: T.s("v_pick") }) { pickTeam(i) }
+        option("o_mcard", onOff(), key = "mCardOn")
+    }
+
+    /** League first, then the team (names in the launcher's language, from ESPN). */
+    private fun pickTeam(slot: Int) {
+        val leagues = Matches.LEAGUES
+        val labels = listOf(T.s("v_noteam")) + leagues.map { it.flag + "  " + T.s(it.nameKey) }
+        Chooser.show(this, T.s("o_team${slot + 1}"), labels) { li ->
+            if (li == 0) { Matches.setTeam(slot, null); rows.forEach { it.refresh() }; return@show }
+            val lg = leagues[li - 1]
+            Ui.toast(this, T.s("loading"))
+            Matches.teamsOf(lg.id) { list ->
+                if (list.isNullOrEmpty()) { Ui.toast(this, T.s("net_error")); return@teamsOf }
+                val cur = list.indexOfFirst { it.id == Matches.team(slot)?.id }
+                Chooser.show(this, T.s(lg.nameKey), list.map { it.name }, cur) { ti ->
+                    Matches.setTeam(slot, list[ti])
+                    Net.cache(this).edit().clear().apply()
+                    rows.forEach { it.refresh() }
+                }
+            }
+        }
+    }
+
+    // ---- prayer settings (opened from the prayer screen) ----
+
+    private fun fillAdhan() {
+        option("pa_auto", onOff(), key = "adhanOn")
+        option("pa_where", listOf(T.s("v_where_all"), T.s("v_where_home")), key = "adhanWhere")
+        option("pa_vol", listOf("40%", "60%", "80%", "100%"), key = "adhanVol", def = 2)
+        option("pa_fajr", listOf(T.s("v_fajr_full"), T.s("v_fajr_short"), T.s("v_fajr_none")), key = "adhanFajr")
+        action("pa_test", value = { "▶" }) { AdhanService.preview(this) }
+        action("pa_stop", value = { "■" }) { Adhan.stop(this) }
+    }
+
+    private fun fillPrayerCity() {
+        action("ps_city", value = { Prayer.place()?.label ?: T.s("v_pick") }) {
+            CityPicker.show(this, T.s("ps_city"), Gold.GOLD) { p -> Prayer.setPlace(p); rows.forEach { it.refresh() } }
+        }
+        option("pa_24", listOf(T.s("v_24"), T.s("v_12")), key = "clock24")
+    }
+
+    private fun fillMethod() {
+        option("ps_method", Prayer.METHODS.map { T.s(it.key) }, key = "pMethod")
+        option("ps_asr", listOf(T.s("v_asr_std"), T.s("v_asr_hanafi")), key = "pAsr")
+    }
+
+    private fun fillAdjust() {
+        val steps = (-10..10).toList()
+        for (i in 0..5) option(Prayer.NAMES[i], steps.map { if (it == 0) T.s("v_none") else (if (it > 0) "+" else "") + T.f("v_minutes", it) },
+            get = { steps.indexOf(Prefs.int("pAdj$i", 0)).let { k -> if (k < 0) 10 else k } },
+            set = { Prefs.setInt("pAdj$i", steps[it]) })
+    }
+
+    private fun fillDuas() {
+        option("pd_on", onOff(), key = "pDuaOn")
+        option("pd_every", listOf(T.f("v_sec", 30), T.s("v_1min"), T.s("v_2min"), T.s("v_5min")), key = "pDuaEvery", def = 1)
+    }
+
+    private fun fillPrayerCard() {
+        option("o_pcard", onOff(), key = "pCardOn")
+        action("pc_open", value = { T.s("v_open") }) { finish() }
     }
 
     // ---------------- rows ----------------
@@ -316,7 +421,7 @@ class SettingsActivity : Activity() {
     } catch (_: Throwable) { false }
 
     private fun open(action: String) {
-        HomeWatchService.pause()
+        HomeWatchService.allowAmazon()
         try { startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         catch (_: Throwable) { Ui.toast(this, T.s("settings_cant")) }
     }

@@ -17,7 +17,9 @@ import android.widget.TextView
 
 object Ui {
     const val MAGENTA = 0xFFFF2BD6.toInt()
-    val accent: Int get() = Prefs.accent
+    /** Prayer screens use gold instead of the theme colour while they are in front. */
+    @Volatile var accentOverride: Int? = null
+    val accent: Int get() = accentOverride ?: Prefs.accent
 
     fun dp(ctx: Context, v: Float): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.resources.displayMetrics).toInt()
@@ -229,6 +231,119 @@ object Ui {
         return item
     }
 
+    /** Main colour of an app icon (for the coloured dock cards). */
+    fun tintOf(d: Drawable?): Int {
+        if (d == null) return 0xFF3A1D8F.toInt()
+        return try {
+            val b = android.graphics.Bitmap.createBitmap(12, 12, android.graphics.Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(b)
+            val old = d.copyBounds(); d.setBounds(0, 0, 12, 12); d.draw(c); d.bounds = old
+            var best = 0xFF3A1D8F.toInt(); var bestSat = -1f
+            val hsv = FloatArray(3)
+            for (x in 0 until 12) for (y in 0 until 12) {
+                val px = b.getPixel(x, y)
+                if (Color.alpha(px) < 200) continue
+                Color.colorToHSV(px, hsv)
+                val score = hsv[1] * hsv[2]
+                if (score > bestSat) { bestSat = score; best = px }
+            }
+            Color.colorToHSV(best, hsv); hsv[2] = hsv[2].coerceIn(0.35f, 0.75f)
+            Color.HSVToColor(hsv)
+        } catch (_: Throwable) { 0xFF3A1D8F.toInt() }
+    }
+
+    /**
+     * Other dock looks (Settings → Home → Dock look):
+     * 1 glass bar (icons only, the chosen one rises with its name),
+     * 2 big coloured cards with the name, 3 circles, 4 = cards row + small circles row.
+     */
+    fun dockAlt(ctx: Context, look: Int, label: String, icon: Drawable?, tintIcon: Boolean, sub: String?,
+                small: Boolean = false, onClick: () -> Unit, onMenu: (() -> Unit)? = null): LinearLayout {
+        val item = LinearLayout(ctx).apply {
+            gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
+            isFocusable = true; isClickable = true
+            clipChildren = false; clipToPadding = false
+            contentDescription = label
+        }
+        val iv = ImageView(ctx).apply {
+            scaleType = ImageView.ScaleType.FIT_CENTER; setImageDrawable(icon)
+            if (tintIcon) tint(this, accent)
+        }
+        when (look) {
+            2 -> {   // coloured card: icon + name (+ small line)
+                val col = tintOf(icon)
+                item.orientation = LinearLayout.HORIZONTAL
+                item.gravity = Gravity.CENTER_VERTICAL
+                item.setPadding(dp(ctx, 14f), 0, dp(ctx, 14f), 0)
+                val dark = Color.HSVToColor(FloatArray(3).also { Color.colorToHSV(col, it); it[2] *= 0.45f })
+                fun bg(f: Boolean) = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(dark, col)).apply {
+                    cornerRadius = dp(ctx, 18f).toFloat(); setStroke(dp(ctx, if (f) 3f else 1f), if (f) Color.WHITE else 0x30FFFFFF)
+                }
+                item.background = bg(false)
+                val box = FrameLayout(ctx).apply { background = GradientDrawable().apply { cornerRadius = dp(ctx, 12f).toFloat(); setColor(0x26FFFFFF) } }
+                box.addView(iv, FrameLayout.LayoutParams(dp(ctx, 34f), dp(ctx, 34f), Gravity.CENTER))
+                item.addView(box, LinearLayout.LayoutParams(dp(ctx, 48f), dp(ctx, 48f)).apply { marginEnd = dp(ctx, 10f) })
+                val txt = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+                txt.addView(text(ctx, label, 15f, bold = true, shadow = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                if (!sub.isNullOrBlank()) txt.addView(text(ctx, sub, 10f, color = 0xCCFFFFFF.toInt()).apply { maxLines = 1 })
+                item.addView(txt, LinearLayout.LayoutParams(0, -2, 1f))
+                item.layoutParams = LinearLayout.LayoutParams(dp(ctx, 172f), dp(ctx, 82f)).apply { marginStart = dp(ctx, 7f); marginEnd = dp(ctx, 7f) }
+                item.setOnFocusChangeListener { v, has ->
+                    v.background = bg(has)
+                    v.animate().scaleX(if (has) 1.1f else 1f).scaleY(if (has) 1.1f else 1f).translationZ(if (has) 10f else 0f).setDuration(110).start()
+                }
+            }
+            3 -> {   // circle; the chosen one turns white and shows its name
+                item.orientation = LinearLayout.VERTICAL
+                val size = if (small) 50f else 66f
+                val circle = FrameLayout(ctx)
+                fun bg(f: Boolean) = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (f) Color.WHITE else 0xCC0B1430.toInt()); setStroke(dp(ctx, if (f) 3f else 1.5f), if (f) accent else 0x44FFFFFF)
+                }
+                circle.background = bg(false)
+                circle.addView(iv, FrameLayout.LayoutParams(dp(ctx, size * 0.58f), dp(ctx, size * 0.58f), Gravity.CENTER))
+                item.addView(circle, LinearLayout.LayoutParams(dp(ctx, size), dp(ctx, size)))
+                val tv = text(ctx, label, 12f, bold = true, shadow = true).apply {
+                    gravity = Gravity.CENTER; maxLines = 1; visibility = View.INVISIBLE
+                    setPadding(0, dp(ctx, 8f), 0, 0)
+                }
+                if (!small) item.addView(tv, LinearLayout.LayoutParams(dp(ctx, 110f), -2))
+                item.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(ctx, if (small) 6f else 4f); marginEnd = dp(ctx, if (small) 6f else 4f) }
+                item.setOnFocusChangeListener { _, has ->
+                    circle.background = bg(has)
+                    circle.animate().scaleX(if (has) 1.2f else 1f).scaleY(if (has) 1.2f else 1f).setDuration(110).start()
+                    tv.visibility = if (has) View.VISIBLE else View.INVISIBLE
+                }
+            }
+            else -> { // 1: glass bar item, name pops up while chosen
+                item.orientation = LinearLayout.VERTICAL
+                val tv = text(ctx, label, 13f, bold = true, shadow = true).apply {
+                    gravity = Gravity.CENTER; maxLines = 1; visibility = View.INVISIBLE
+                }
+                item.addView(tv, LinearLayout.LayoutParams(dp(ctx, 150f), -2).apply { bottomMargin = dp(ctx, 16f) })
+                val box = FrameLayout(ctx)
+                fun bg(f: Boolean) = GradientDrawable().apply {
+                    cornerRadius = dp(ctx, 18f).toFloat()
+                    setColor(if (f) 0x33FFFFFF else 0x00000000); if (f) setStroke(dp(ctx, 2.5f), accent)
+                }
+                box.background = bg(false)
+                box.addView(iv, FrameLayout.LayoutParams(dp(ctx, 46f), dp(ctx, 46f), Gravity.CENTER))
+                item.addView(box, LinearLayout.LayoutParams(dp(ctx, 64f), dp(ctx, 64f)))
+                item.layoutParams = LinearLayout.LayoutParams(dp(ctx, 76f), -2)
+                item.setOnFocusChangeListener { _, has ->
+                    box.background = bg(has)
+                    box.animate().scaleX(if (has) 1.25f else 1f).scaleY(if (has) 1.25f else 1f)
+                        .translationY(if (has) -dp(ctx, 12f).toFloat() else 0f).setDuration(120).start()
+                    tv.visibility = if (has) View.VISIBLE else View.INVISIBLE
+                }
+            }
+        }
+        item.setOnClickListener { onClick() }
+        attachMenu(item, onMenu)
+        return item
+    }
+
     /** Applies the clock look chosen in Settings → Clock. */
     fun styleClock(ctx: Context, tv: TextView, color: Int = Prefs.clockColor) {
         tv.paint.shader = null
@@ -250,6 +365,7 @@ object Ui {
                 tv.post { apply() }
             }
             4 -> tv.typeface = android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+            6 -> { tv.typeface = Fonts.get(true); tv.setShadowLayer(dp(ctx, 6f).toFloat(), 0f, dp(ctx, 1f).toFloat(), 0x99000000.toInt()) }
             else -> tv.typeface = Fonts.light()
         }
     }

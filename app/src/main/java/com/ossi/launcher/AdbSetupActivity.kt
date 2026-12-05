@@ -65,7 +65,7 @@ class AdbSetupActivity : Activity() {
             setPadding(dp(4f), dp(14f), dp(4f), dp(8f))
         }
         val dev = Ui.navChip(this, T.s("adb_open_dev"), getDrawable(R.drawable.ic_settings)) {
-            HomeWatchService.pause()
+            HomeWatchService.allowAmazon()
             try { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             catch (_: Throwable) { try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Throwable) { } }
         }

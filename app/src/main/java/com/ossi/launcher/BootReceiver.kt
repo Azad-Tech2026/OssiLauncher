@@ -7,6 +7,7 @@ import android.content.Intent
 /** Opens Ossi Launcher after the Fire TV boots (needs "display over other apps", granted via ADB). */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        try { Adhan.schedule(context) } catch (_: Throwable) { }
         try {
             context.startActivity(Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))

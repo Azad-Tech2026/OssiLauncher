@@ -1,40 +1,75 @@
 package com.ossi.launcher
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
 /**
- * Watches for Amazon's home screen coming to the front (Home button, boot, app exit)
- * and immediately brings Ossi Launcher up instead. Enabled once via ADB.
+ * Keeps Ossi Launcher as the home screen on Fire TV. Enabled once via ADB.
+ *
+ * On Fire TV the home screen, the Appstore and the settings menu are all ONE screen of Amazon's
+ * launcher (com.amazon.tv.launcher/.ui.HomeActivity_vNext), so the screen name can't tell them apart.
+ * Rules:
+ *  - Amazon's screen comes up on its own (boot, leaving an app) → replaced by Ossi Launcher.
+ *  - Ossi opened an Amazon page on purpose (Appstore, Fire TV settings) → "Amazon session":
+ *    the user can move around Amazon's pages freely, nothing is replaced.
+ *  - The session ends when Home is pressed (system broadcast "homekey"), when another app or
+ *    Ossi comes to the front, or after a long time.
+ *  - Home anywhere (also inside Amazon's screen) → Ossi Launcher.
  */
 class HomeWatchService : AccessibilityService() {
     private var lastLaunch = 0L
 
+    /** Android sends this on every press of Home, also when Amazon's screen is already in front. */
+    private val homeKey = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            val reason = i.getStringExtra("reason") ?: return
+            if (reason == "homekey") { endSession(); lastLaunch = 0; launchHome() }
+        }
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
+        @Suppress("DEPRECATION")
+        try { registerReceiver(homeKey, IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) } catch (_: Throwable) {}
         // Service starts during boot: show our home right away.
+        endSession()
         launchHome()
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(homeKey) } catch (_: Throwable) {}
+        super.onDestroy()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
-        if (pkg !in AMAZON_HOME) return
-        // Fire TV settings, the Appstore and other pages live inside Amazon's launcher app too.
-        // Only its real home screen (…HomeActivity…) is replaced; every other page stays open.
-        val cls = event.className?.toString() ?: return
-        if (!cls.contains("Home", ignoreCase = true)) return
-        if (SystemClock.elapsedRealtime() < pausedUntil) return
-        launchHome()
+        when {
+            pkg == AMAZON_HOME -> {
+                if (inSession()) return
+                val cls = event.className?.toString() ?: return
+                if (cls.contains("Home", ignoreCase = true)) launchHome()
+            }
+            pkg == packageName -> endSession()
+            // Another real app in front (YouTube, Ossi TV…): the Amazon session is over.
+            isRealApp(pkg) -> endSession()
+        }
     }
 
+    /** Apps like YouTube, Ossi TV, Silk — not Amazon's own system screens/overlays. */
+    private fun isRealApp(pkg: String): Boolean =
+        !pkg.startsWith("com.amazon.tv.") && pkg != "com.amazon.venezia" && !pkg.startsWith("com.amazon.device") &&
+                pkg != "android" && !pkg.startsWith("com.android")
+
     /**
-     * Catch the remote's Home button before the system sees it. If the system handles Home,
-     * Android blocks other apps from opening for ~5 seconds ("app switch protection"), which is
-     * why Amazon's screen showed first. Short press = Ossi Launcher, long press = Fire TV settings.
+     * Home on the remote, caught before the system (if Fire OS lets it through).
+     * Short press = Ossi Launcher, long press = Fire TV settings.
      */
     private var homeDown = 0L
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -43,14 +78,14 @@ class HomeWatchService : AccessibilityService() {
             KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) homeDown = SystemClock.elapsedRealtime()
             KeyEvent.ACTION_UP -> {
                 val held = SystemClock.elapsedRealtime() - homeDown
-                if (held > 700) openSettings() else { lastLaunch = 0; launchHome() }
+                if (held > 700) openSettings() else { endSession(); lastLaunch = 0; launchHome() }
             }
         }
         return true
     }
 
     private fun openSettings() {
-        pause()
+        allowAmazon()
         try {
             startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Throwable) { }
@@ -70,9 +105,15 @@ class HomeWatchService : AccessibilityService() {
     }
 
     companion object {
-        val AMAZON_HOME = setOf("com.amazon.tv.launcher")
-        @Volatile private var pausedUntil = 0L
-        /** Called before opening Fire TV settings/Appstore on purpose: don't bounce back for a few seconds. */
-        fun pause(ms: Long = 8000) { pausedUntil = SystemClock.elapsedRealtime() + ms }
+        const val AMAZON_HOME = "com.amazon.tv.launcher"
+        /** Longest an Amazon session lasts without any Home press (safety net). */
+        private const val SESSION_MAX = 3 * 60 * 60 * 1000L
+        @Volatile private var sessionStart = 0L
+
+        private fun inSession() = sessionStart > 0 && SystemClock.elapsedRealtime() - sessionStart < SESSION_MAX
+        private fun endSession() { sessionStart = 0 }
+
+        /** Called before opening Amazon pages on purpose (Appstore, Fire TV settings): don't replace them. */
+        fun allowAmazon() { sessionStart = SystemClock.elapsedRealtime() }
     }
 }

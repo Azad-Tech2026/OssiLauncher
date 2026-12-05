@@ -63,17 +63,22 @@ object AppRepo {
     // ---------- built-in tools (shown like apps, can be pinned to the dock) ----------
     const val TOOL_FILES = "tool.files"
     const val TOOL_CLEAN = "tool.clean"
+    const val TOOL_PRAYER = "tool.prayer"
 
     private fun tools(ctx: Context): List<AppEntry> {
         fun icon(res: Int) = ctx.getDrawable(res)?.mutate()?.apply { setTint(Prefs.accent) }
         return listOf(
             AppEntry(TOOL_FILES, T.s("tool_files"), null, icon(R.drawable.ic_folder)),
             AppEntry(TOOL_CLEAN, T.s("tool_clean"), null, icon(R.drawable.ic_clean)),
+            AppEntry(TOOL_PRAYER, T.s("tool_prayer"), null, ctx.getDrawable(R.drawable.ic_prayer)),
         )
     }
 
     private fun launchTool(ctx: Context, pkg: String): Boolean {
-        val cls = when (pkg) { TOOL_FILES -> FilesActivity::class.java; TOOL_CLEAN -> CleanerActivity::class.java; else -> return false }
+        val cls = when (pkg) {
+            TOOL_FILES -> FilesActivity::class.java; TOOL_CLEAN -> CleanerActivity::class.java
+            TOOL_PRAYER -> PrayerActivity::class.java; else -> return false
+        }
         ctx.startActivity(Intent(ctx, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         return true
     }
@@ -87,15 +92,15 @@ object AppRepo {
             return
         }
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        // Amazon's own apps (Appstore, settings…) open through Amazon's launcher: don't bounce them.
-        if (pkg.startsWith("com.amazon")) HomeWatchService.pause()
+        // The Appstore and Fire TV settings open inside Amazon's launcher: let the user stay there.
+        if (pkg == "com.amazon.venezia" || pkg.startsWith("com.amazon.tv.")) HomeWatchService.allowAmazon()
         try { ctx.startActivity(i) } catch (_: Throwable) {
             Toast.makeText(ctx, T.s("app_cant_open"), Toast.LENGTH_SHORT).show()
         }
     }
 
     fun openSystemSettings(ctx: Context) {
-        HomeWatchService.pause()
+        HomeWatchService.allowAmazon()
         try {
             ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (_: Throwable) {
@@ -108,12 +113,23 @@ object AppRepo {
     fun pinned(ctx: Context): MutableList<String> {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val raw = p.getString(KEY_PINNED, null)
-        if (raw != null) return raw.split('|').filter { it.isNotBlank() }.toMutableList()
+        if (raw != null) {
+            val list = raw.split('|').filter { it.isNotBlank() }.toMutableList()
+            // Once, after the update that brought prayer times: put "Prayer times" in the dock.
+            if (!p.getBoolean("prayerPinned", false)) {
+                if (TOOL_PRAYER !in list) list.add(minOf(2, list.size), TOOL_PRAYER)
+                p.edit().putBoolean("prayerPinned", true).apply()
+                savePinned(ctx, list)
+            }
+            return list
+        }
         // First start: Ossi TV + YouTube if installed.
         val apps = all(ctx)
         val defaults = mutableListOf<String>()
         apps.firstOrNull { it.label.contains("ossi", true) || it.pkg.contains("ossi", true) }?.let { defaults += it.pkg }
         apps.firstOrNull { it.pkg.contains("youtube", true) || it.label.contains("youtube", true) }?.let { defaults += it.pkg }
+        defaults += TOOL_PRAYER
+        p.edit().putBoolean("prayerPinned", true).apply()
         savePinned(ctx, defaults)
         return defaults
     }
