@@ -7,7 +7,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 
 /**
  * Keeps Ossi Launcher as the home screen on Fire TV. Enabled once via ADB.
@@ -29,6 +31,7 @@ class HomeWatchService : AccessibilityService() {
     private val homeKey = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             val reason = i.getStringExtra("reason") ?: return
+            Log.i(TAG, "system dialogs closed: $reason")
             if (reason == "homekey") { endSession(); lastLaunch = 0; launchHome() }
         }
     }
@@ -48,18 +51,69 @@ class HomeWatchService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        if (event == null) return
         val pkg = event.packageName?.toString() ?: return
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            // inside Amazon's screen while the Appstore is open: watch which page is shown
+            if (pkg == AMAZON_HOME && inSession()) checkAmazonPage()
+            return
+        }
+        val cls = event.className?.toString() ?: ""
+        val before = lastPkg
+        if (pkg != "android" && !pkg.startsWith("com.android")) lastPkg = pkg
+        Log.i(TAG, "window $pkg / $cls (before: $before) session=${inSession()} phase=$phase")
         when {
             pkg == AMAZON_HOME -> {
-                if (inSession()) return
-                val cls = event.className?.toString() ?: return
+                if (inSession()) {
+                    // Amazon's screen coming back from Fire TV settings or another app = Home was pressed there
+                    if (before != null && before != AMAZON_HOME && before != packageName && before != "com.amazon.venezia" &&
+                        cls.contains("Home", ignoreCase = true)) { endSession(); lastLaunch = 0; launchHome(); return }
+                    checkAmazonPage(); return
+                }
                 if (cls.contains("Home", ignoreCase = true)) launchHome()
             }
             pkg == packageName -> endSession()
             // Another real app in front (YouTube, Ossi TV…): the Amazon session is over.
             isRealApp(pkg) -> endSession()
         }
+    }
+
+    /**
+     * Amazon's home screen and its Appstore are the same screen with tabs; only the chosen tab shows
+     * its name ("Startseite", "Home", "Appstore"…). Home on the remote inside Amazon's screen only
+     * switches back to the home tab — so: once the user has left the home tab (went to the Appstore),
+     * seeing the home tab again means "Home was pressed" → Ossi Launcher.
+     */
+    private var lastCheck = 0L
+    private var lastPkg: String? = null
+    private fun checkAmazonPage() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastCheck < 400) return
+        lastCheck = now
+        val root = try { rootInActiveWindow } catch (_: Throwable) { null } ?: return
+        try {
+            if (root.packageName?.toString() != AMAZON_HOME) return
+            val onHome = HOME_TAB.any { word -> visibleText(root, word) }
+            Log.i(TAG, "amazon page: homeTab=$onHome phase=$phase")
+            if (phase == 0) {
+                if (!onHome) phase = 1                                   // reached the Appstore / another tab
+                else if (now - sessionStart > FIRST_WAIT) { endSession(); launchHome() }   // never left the home tab
+            } else if (onHome) {
+                endSession(); lastLaunch = 0; launchHome()                // back on Amazon's home tab = Home pressed
+            }
+        } finally { try { root.recycle() } catch (_: Throwable) {} }
+    }
+
+    /** Is a visible node showing exactly this text (not a description)? */
+    private fun visibleText(root: AccessibilityNodeInfo, word: String): Boolean {
+        val found = try { root.findAccessibilityNodeInfosByText(word) } catch (_: Throwable) { null } ?: return false
+        var hit = false
+        for (n in found) {
+            val t = n.text?.toString()?.trim()
+            if (!hit && t != null && t.equals(word, ignoreCase = true) && n.isVisibleToUser) hit = true
+            try { n.recycle() } catch (_: Throwable) {}
+        }
+        return hit
     }
 
     /** Apps like YouTube, Ossi TV, Silk — not Amazon's own system screens/overlays. */
@@ -73,6 +127,7 @@ class HomeWatchService : AccessibilityService() {
      */
     private var homeDown = 0L
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) Log.i(TAG, "key ${event.keyCode}")
         if (event.keyCode != KeyEvent.KEYCODE_HOME) return false
         when (event.action) {
             KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) homeDown = SystemClock.elapsedRealtime()
@@ -106,14 +161,20 @@ class HomeWatchService : AccessibilityService() {
 
     companion object {
         const val AMAZON_HOME = "com.amazon.tv.launcher"
+        const val TAG = "OssiHome"
+        /** Name of Amazon's home tab in the Fire TV languages. */
+        val HOME_TAB = listOf("Startseite", "Home", "الرئيسية", "Ana Sayfa", "Accueil", "Inicio", "Главная")
+        /** Time to go from Amazon's home tab to the Appstore before we take the user back. */
+        private const val FIRST_WAIT = 60_000L
+        @Volatile private var phase = 0
         /** Longest an Amazon session lasts without any Home press (safety net). */
         private const val SESSION_MAX = 3 * 60 * 60 * 1000L
         @Volatile private var sessionStart = 0L
 
         private fun inSession() = sessionStart > 0 && SystemClock.elapsedRealtime() - sessionStart < SESSION_MAX
-        private fun endSession() { sessionStart = 0 }
+        private fun endSession() { sessionStart = 0; phase = 0 }
 
         /** Called before opening Amazon pages on purpose (Appstore, Fire TV settings): don't replace them. */
-        fun allowAmazon() { sessionStart = SystemClock.elapsedRealtime() }
+        fun allowAmazon() { sessionStart = SystemClock.elapsedRealtime(); phase = 0 }
     }
 }
