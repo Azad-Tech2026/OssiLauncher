@@ -36,8 +36,25 @@ class HomeWatchService : AccessibilityService() {
         }
     }
 
+    /** Amazon mode: back to Ossi after 10 seconds without any button press (also when Home was pressed there). */
+    private val idleCheck = object : Runnable {
+        override fun run() {
+            val now = SystemClock.elapsedRealtime()
+            if (amazonModeOn && inSession()) {
+                val idle = now - maxOf(lastKeyAt, sessionStart)
+                if (idle > IDLE_BACK && lastPkg == AMAZON_HOME) {
+                    Log.i(TAG, "amazon mode: ${idle / 1000}s without buttons -> Ossi")
+                    endSession(); lastLaunch = 0; launchHome()
+                }
+            }
+            if (amazonModeOn && inSession()) main.postDelayed(this, 1000) else amazonModeOn = false
+        }
+    }
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
     override fun onServiceConnected() {
         super.onServiceConnected()
+        instance = this
         @Suppress("DEPRECATION")
         try { registerReceiver(homeKey, IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) } catch (_: Throwable) {}
         // Service starts during boot: show our home right away.
@@ -46,6 +63,8 @@ class HomeWatchService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
+        main.removeCallbacksAndMessages(null)
         try { unregisterReceiver(homeKey) } catch (_: Throwable) {}
         super.onDestroy()
     }
@@ -128,7 +147,7 @@ class HomeWatchService : AccessibilityService() {
      */
     private var homeDown = 0L
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) Log.i(TAG, "key ${event.keyCode}")
+        if (event.action == KeyEvent.ACTION_DOWN) { Log.i(TAG, "key ${event.keyCode}"); lastKeyAt = SystemClock.elapsedRealtime() }
         if (event.keyCode != KeyEvent.KEYCODE_HOME) return false
         when (event.action) {
             KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) homeDown = SystemClock.elapsedRealtime()
@@ -178,7 +197,7 @@ class HomeWatchService : AccessibilityService() {
 
         @Volatile private var sessionLen = SESSION_MAX
         private fun inSession() = sessionStart > 0 && SystemClock.elapsedRealtime() - sessionStart < sessionLen
-        private fun endSession() { sessionStart = 0; phase = 0 }
+        private fun endSession() { sessionStart = 0; phase = 0; amazonModeOn = false }
 
         /** Called before opening Amazon pages on purpose (Appstore, Fire TV settings): don't replace them. */
         fun allowAmazon() { sessionLen = SESSION_MAX; sessionStart = SystemClock.elapsedRealtime(); phase = 0 }
@@ -187,6 +206,15 @@ class HomeWatchService : AccessibilityService() {
          * "Amazon mode": Amazon's own screen stays open (Appstore, app updates, downloads).
          * Ends when Ossi Launcher is opened again (e.g. from Amazon's app row) or after [ms].
          */
-        fun amazonMode(ms: Long) { sessionLen = ms; sessionStart = SystemClock.elapsedRealtime(); phase = 1 }
+        fun amazonMode(ms: Long) {
+            sessionLen = ms; sessionStart = SystemClock.elapsedRealtime(); phase = 1
+            lastKeyAt = sessionStart; amazonModeOn = true
+            instance?.let { it.main.removeCallbacks(it.idleCheck); it.main.postDelayed(it.idleCheck, 1000) }
+        }
+        @Volatile private var amazonModeOn = false
+        @Volatile private var lastKeyAt = 0L
+        @Volatile private var instance: HomeWatchService? = null
+        /** No button pressed for this long inside Amazon's screen → back to Ossi. */
+        private const val IDLE_BACK = 10_000L
     }
 }
