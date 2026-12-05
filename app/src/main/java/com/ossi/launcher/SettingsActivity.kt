@@ -290,7 +290,7 @@ class SettingsActivity : Activity() {
         option("o_wunit", listOf("°C", "°F"), key = "wUnit", set = { Prefs.setInt("wUnit", it); Net.cache(this).edit().remove("wNow").apply() })
         option("o_wshow", onOff(), key = "weatherOn")
         for (i in 0..2) action("o_team${i + 1}", value = { Matches.team(i)?.name ?: T.s("v_pick") }) { pickTeam(i) }
-        option("o_mrot", listOf(5, 8, 10).map { T.f("v_sec", it) }, key = "mRotate", def = 2)
+        option("o_mrot", listOf(5, 8, 10).map { T.f("v_sec", it) }, key = "mRotate", def = 1)
         option("o_mcard", onOff(), key = "mCardOn")
     }
 
