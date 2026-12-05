@@ -642,7 +642,7 @@ class MainActivity : Activity() {
         }
         pinned.forEachIndexed { n, (pkg, app) ->
             val click = { if (moving == null) AppRepo.launch(this, pkg) }
-            val sub = if (pkg == AppRepo.TOOL_PRAYER) prayerLine() else null
+            val sub: String? = null   // the dock shows only the app name (no prayer time line)
             val item = when (look) {
                 0 -> Ui.dockItem(this, app.label, app.icon ?: app.banner, onClick = click)
                 4 -> if (n < 3) Ui.dockAlt(this, 2, app.label, app.icon ?: app.banner, false, sub, onClick = click)
@@ -663,7 +663,7 @@ class MainActivity : Activity() {
         val addClick = { startActivity(Intent(this, AllAppsActivity::class.java).putExtra(AllAppsActivity.EXTRA_PICK, true)) }
         val add = when (look) {
             0 -> Ui.dockItem(this, T.s("add_app"), getDrawable(R.drawable.ic_add), tintIcon = true, onClick = addClick)
-            2 -> Ui.dockAlt(this, 3, T.s("add_app"), getDrawable(R.drawable.ic_add), true, null, onClick = addClick)
+            2 -> Ui.dockAlt(this, 2, T.s("add_app"), getDrawable(R.drawable.ic_add), true, null, onClick = addClick)   // same card as the apps
             4 -> Ui.dockAlt(this, 3, T.s("add_app"), getDrawable(R.drawable.ic_add), true, null, small = true, onClick = addClick)
             else -> Ui.dockAlt(this, look, T.s("add_app"), getDrawable(R.drawable.ic_add), true, null, onClick = addClick)
         }
@@ -713,13 +713,6 @@ class MainActivity : Activity() {
         dock.pivotX = w / 2f
         dock.post { dock.pivotY = dock.height.toFloat() }
         dock.scaleX = k; dock.scaleY = k
-    }
-
-    /** Small line on the prayer card in the dock: "Fajr 06:07". */
-    private fun prayerLine(): String? {
-        val p = Prayer.place() ?: return null
-        val (i, at) = Prayer.next(p)
-        return T.s(Prayer.NAMES[i]) + "  " + Gold.clock(at, java.util.TimeZone.getTimeZone(p.tz))
     }
 
     // ---- move mode: long-press OK on an app, then ◀ ▶ to move it, OK to drop ----

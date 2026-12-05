@@ -272,6 +272,7 @@ object Ui {
         when (look) {
             2 -> {   // coloured card: icon + name (+ small line)
                 val col = tintOf(icon)
+                if (tintIcon) tint(iv, Color.WHITE)   // the "add" card: white + on its card
                 item.orientation = LinearLayout.HORIZONTAL
                 item.gravity = Gravity.CENTER_VERTICAL
                 item.setPadding(dp(ctx, 14f), 0, dp(ctx, 14f), 0)
@@ -284,7 +285,10 @@ object Ui {
                 box.addView(iv, FrameLayout.LayoutParams(dp(ctx, 34f), dp(ctx, 34f), Gravity.CENTER))
                 item.addView(box, LinearLayout.LayoutParams(dp(ctx, 48f), dp(ctx, 48f)).apply { marginEnd = dp(ctx, 10f) })
                 val txt = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-                txt.addView(text(ctx, label, 15f, bold = true, shadow = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                // long names (e.g. "تنظيف الجهاز") wrap onto a second line instead of being cut
+                txt.addView(text(ctx, label, 14f, bold = true, shadow = true).apply {
+                    maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(0f, 0.9f)
+                })
                 if (!sub.isNullOrBlank()) txt.addView(text(ctx, sub, 10f, color = 0xCCFFFFFF.toInt()).apply { maxLines = 1 })
                 item.addView(txt, LinearLayout.LayoutParams(0, -2, 1f))
                 item.layoutParams = LinearLayout.LayoutParams(dp(ctx, 172f), dp(ctx, 82f)).apply { marginStart = dp(ctx, 7f); marginEnd = dp(ctx, 7f) }
