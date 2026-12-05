@@ -119,18 +119,15 @@ class MainActivity : Activity() {
             marginEnd = dp(40f); bottomMargin = dp(150f * Prefs.iconScale)
         })
 
-        val scroller = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            isFillViewport = true
-            clipChildren = false; clipToPadding = false
-        }
+        // The dock never scrolls: it stays put and, if there are many apps, shrinks a bit to fit the screen.
+        val scroller = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
         dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
             clipChildren = false; clipToPadding = false
             setPadding(dp(30f), dp(30f), dp(30f), dp(8f))
         }
-        scroller.addView(dock, FrameLayout.LayoutParams(-1, -2))
+        scroller.addView(dock, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM))
         root.addView(scroller, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(8f) })
 
         setContentView(root)
@@ -621,10 +618,7 @@ class MainActivity : Activity() {
         dock.gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
         dock.background = null
         dock.setPadding(dp(30f), dp(30f), dp(30f), dp(8f))
-        (dock.parent as? HorizontalScrollView)?.let { sc ->
-            sc.isFillViewport = look != 1
-            dock.layoutParams = FrameLayout.LayoutParams(if (look == 1) -2 else -1, -2, Gravity.CENTER_HORIZONTAL)
-        }
+        dock.scaleX = 1f; dock.scaleY = 1f
         if (look == 1) {
             // one frosted glass bar around the icons (the names pop up above it)
             val glass = GradientDrawable().apply { cornerRadius = dp(30f).toFloat(); setColor(0x26FFFFFF); setStroke(dp(1f), 0x38FFFFFF) }
@@ -668,6 +662,21 @@ class MainActivity : Activity() {
         }
         if (look == 4) row2!!.addView(add) else dock.addView(add)
         builtVersion = AppRepo.version
+        fitDock()
+    }
+
+    /** All dock items always visible: if they are wider than the screen, the whole dock is scaled down evenly. */
+    private fun fitDock() {
+        val screenW = resources.displayMetrics.widthPixels
+        dock.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val w = dock.measuredWidth
+        val avail = screenW - dp(24f)
+        // exact width so nothing gets squeezed; centred; then scaled around its bottom centre
+        dock.layoutParams = FrameLayout.LayoutParams(w, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM)
+        val k = if (w > avail) avail.toFloat() / w else 1f
+        dock.pivotX = w / 2f
+        dock.post { dock.pivotY = dock.height.toFloat() }
+        dock.scaleX = k; dock.scaleY = k
     }
 
     /** Small line on the prayer card in the dock: "Fajr 06:07". */

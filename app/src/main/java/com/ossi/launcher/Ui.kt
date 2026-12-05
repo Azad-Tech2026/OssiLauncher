@@ -308,8 +308,10 @@ object Ui {
                     gravity = Gravity.CENTER; maxLines = 1; visibility = View.INVISIBLE
                     setPadding(0, dp(ctx, 8f), 0, 0)
                 }
-                if (!small) item.addView(tv, LinearLayout.LayoutParams(dp(ctx, 110f), -2))
-                item.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(ctx, if (small) 6f else 4f); marginEnd = dp(ctx, if (small) 6f else 4f) }
+                // the name may be wider than the circle, but must not push the neighbours away
+                val extra = (dp(ctx, 140f) - dp(ctx, size)) / 2
+                if (!small) item.addView(tv, LinearLayout.LayoutParams(dp(ctx, 140f), -2).apply { marginStart = -extra; marginEnd = -extra })
+                item.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(ctx, if (small) 6f else 9f); marginEnd = dp(ctx, if (small) 6f else 9f) }
                 item.setOnFocusChangeListener { _, has ->
                     circle.background = bg(has)
                     circle.animate().scaleX(if (has) 1.2f else 1f).scaleY(if (has) 1.2f else 1f).setDuration(110).start()
@@ -321,7 +323,8 @@ object Ui {
                 val tv = text(ctx, label, 13f, bold = true, shadow = true).apply {
                     gravity = Gravity.CENTER; maxLines = 1; visibility = View.INVISIBLE
                 }
-                item.addView(tv, LinearLayout.LayoutParams(dp(ctx, 150f), -2).apply { bottomMargin = dp(ctx, 16f) })
+                val extraG = (dp(ctx, 150f) - dp(ctx, 76f)) / 2
+                item.addView(tv, LinearLayout.LayoutParams(dp(ctx, 150f), -2).apply { bottomMargin = dp(ctx, 16f); marginStart = -extraG; marginEnd = -extraG })
                 val box = FrameLayout(ctx)
                 fun bg(f: Boolean) = GradientDrawable().apply {
                     cornerRadius = dp(ctx, 18f).toFloat()
