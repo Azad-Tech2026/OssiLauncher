@@ -167,8 +167,12 @@ class HomeWatchService : AccessibilityService() {
         /** Time to go from Amazon's home tab to the Appstore before we take the user back. */
         private const val FIRST_WAIT = 60_000L
         @Volatile private var phase = 0
-        /** Longest an Amazon session lasts without any Home press (safety net). */
-        private const val SESSION_MAX = 3 * 60 * 60 * 1000L
+        /**
+         * Home inside Amazon's own screen can't be seen by any app on this Fire TV (tested), so Amazon's
+         * screen is never left open: after opening Fire TV settings etc. there is only a short grace
+         * time for the switch-over, then Amazon's home screen is always replaced by Ossi again.
+         */
+        private const val SESSION_MAX = 6_000L
         @Volatile private var sessionStart = 0L
 
         private fun inSession() = sessionStart > 0 && SystemClock.elapsedRealtime() - sessionStart < SESSION_MAX
