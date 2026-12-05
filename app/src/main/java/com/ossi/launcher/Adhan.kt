@@ -43,14 +43,16 @@ object Adhan {
     /** Sets the alarm for the next prayer (called on boot, on launcher start and after each adhan). */
     fun schedule(ctx: Context) {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val pi = PendingIntent.getBroadcast(ctx, 7, Intent(ctx, AdhanReceiver::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        am.cancel(pi)
+        am.cancel(PendingIntent.getBroadcast(ctx, 7, Intent(ctx, AdhanReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         Prefs.init(ctx)
         if (!auto) return
         val p = Prayer.place() ?: return
         val (idx, at) = Prayer.nextAdhan(p)
-        Net.cache(ctx).edit().putInt("adhanIdx", idx).apply()
+        // the prayer and its time travel WITH the alarm, so a late alarm can't announce another prayer
+        val pi = PendingIntent.getBroadcast(ctx, 7,
+            Intent(ctx, AdhanReceiver::class.java).putExtra("idx", idx).putExtra("at", at),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         try {
             if (Build.VERSION.SDK_INT >= 23) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
             else am.setExact(AlarmManager.RTC_WAKEUP, at, pi)
@@ -65,11 +67,16 @@ object Adhan {
 class AdhanReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Prefs.init(ctx)
-        val idx = Net.cache(ctx).getInt("adhanIdx", -1)
+        val idx = intent.getIntExtra("idx", -1)
+        val at = intent.getLongExtra("at", 0L)
+        val late = System.currentTimeMillis() - at
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
-        // TV switched off (Fire TV asleep): no sound, just plan the next one.
-        val play = pm.isInteractive && Adhan.auto && (Adhan.everywhere || Adhan.launcherVisible) &&
+        // Only right at prayer time: an alarm the Fire TV delivers late (it was asleep) is skipped,
+        // so the adhan never sounds at a wrong time. TV switched off: no sound either.
+        val play = idx in 0..5 && at > 0 && late in -60_000L..3 * 60_000L &&
+                pm.isInteractive && Adhan.auto && (Adhan.everywhere || Adhan.launcherVisible) &&
                 !(idx == 0 && Adhan.fajrMode == 2)
+        android.util.Log.i("OssiAdhan", "alarm idx=$idx late=${late / 1000}s play=$play")
         if (play) {
             val i = Intent(ctx, AdhanService::class.java).putExtra("idx", idx)
             try {
