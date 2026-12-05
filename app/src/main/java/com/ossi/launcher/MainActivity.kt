@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var counterText: TextView
     private lateinit var counterBar: View
     private lateinit var dock: LinearLayout
+    private var topChips: LinearLayout? = null
     private lateinit var updateChip: LinearLayout
     private lateinit var updateText: TextView
     private lateinit var updateIcon: ImageView
@@ -167,6 +168,7 @@ class MainActivity : Activity() {
         }
         // Logo + buttons: fixed (no scrolling); they get the space the clock and weather leave.
         val chips = LinearLayout(this).apply {
+            topChips = this
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             // never drawn over the clock/weather: whatever doesn't fit is cut at its own edge
             clipChildren = true; clipToPadding = false
@@ -352,16 +354,18 @@ class MainActivity : Activity() {
             if (left != null && pAt > 0) {
                 if (System.currentTimeMillis() >= pAt) refreshPrayerCard() else left.text = Gold.countdown(pAt)
             }
-            // while the home screen stays open: fresh weather every 10 min, matches every 5 min
+            // while the home screen stays open: fresh weather every 10 min,
+            // matches every 10 s while one is live (score + minute), else every 5 min
             loadWeather()
-            if (matchCard != null && System.currentTimeMillis() - lastGames > 5 * 60_000L) loadGames()
+            val live = games.any { it.state == "in" || (it.state == "pre" && it.start <= System.currentTimeMillis()) }
+            if (matchCard != null && System.currentTimeMillis() - lastGames > (if (live) 10_000L else 5 * 60_000L)) loadGames(force = true)
             main.postDelayed(this, 1000L - System.currentTimeMillis() % 1000L)
         }
     }
 
     private fun refreshCards() {
         refreshPrayerCard()
-        loadGames()
+        loadGames(force = true)   // coming back to the home screen: always fresh scores
         main.removeCallbacks(cardTick)
         main.post(cardTick)
     }
@@ -378,7 +382,7 @@ class MainActivity : Activity() {
         c.visibility = View.VISIBLE
     }
 
-    private fun loadGames() {
+    private fun loadGames(force: Boolean = false) {
         val c = matchCard ?: return
         if (Prefs.int("mDefaults", 0) == 0 && Matches.teams().isEmpty()) {
             lastGames = System.currentTimeMillis()
@@ -386,14 +390,16 @@ class MainActivity : Activity() {
             return
         }
         if (Matches.teams().isEmpty()) { c.visibility = View.GONE; return }
-        if (System.currentTimeMillis() - lastGames < 60_000L && games.isNotEmpty()) { showGame(); return }
+        if (!force && System.currentTimeMillis() - lastGames < 60_000L && games.isNotEmpty()) { showGame(); return }
         lastGames = System.currentTimeMillis()
-        Matches.games(this) { list ->
+        Matches.games(this, force) { list ->
             if (isFinishing) return@games
             games = list
             if (list.isEmpty()) { c.visibility = View.GONE; return@games }
             gameIndex = gameIndex.coerceIn(0, list.size - 1)
+            val wasGone = c.visibility != View.VISIBLE
             showGame()
+            if (wasGone) dock.post { linkFocus() }
         }
     }
 
@@ -417,11 +423,13 @@ class MainActivity : Activity() {
             else -> "${g.home.score} - ${g.away.score}"
         }
         // middle, all centred: day ("Today") above the time / score, competition under it
-        val sub = when (g.state) { "in" -> "● " + T.s("m_live"); "post" -> T.s("m_final"); else -> g.competition }
+        // live: "● مباشر" on top, the score, and the current minute (e.g. 67') under it
+        val live = g.state == "in"
+        val sub = when (g.state) { "in" -> g.clock.ifBlank { g.detail }; "post" -> T.s("m_final"); else -> g.competition }
         val mid = centred(
-            Ui.text(this, Matches.dayLabel(g.start), 10f, bold = true, color = if (g.state == "in") 0xFFFF5370.toInt() else 0xE6FFFFFF.toInt(), shadow = true),
+            Ui.text(this, if (live) "● " + T.s("m_live") else Matches.dayLabel(g.start), 10f, bold = true, color = if (live) 0xFFFF5370.toInt() else 0xE6FFFFFF.toInt(), shadow = true),
             Ui.text(this, big, 18f, bold = true, shadow = true).apply { textDirection = View.TEXT_DIRECTION_LTR },
-            Ui.text(this, sub, 9f, color = if (g.state == "in") 0xFFFF5370.toInt() else 0xCCFFFFFF.toInt(), shadow = true).apply { maxLines = 1 })
+            Ui.text(this, sub, if (live) 12f else 9f, bold = live, color = if (live) 0xFF7CFFB2.toInt() else 0xCCFFFFFF.toInt(), shadow = true).apply { maxLines = 1; textDirection = View.TEXT_DIRECTION_LTR })
         row.addView(mid, LinearLayout.LayoutParams(dp(96f), -2))
         row.addView(teamView(g.away), LinearLayout.LayoutParams(0, -2, 1f))
         c.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(1f) })
@@ -662,6 +670,33 @@ class MainActivity : Activity() {
         if (look == 4) row2!!.addView(add) else dock.addView(add)
         builtVersion = AppRepo.version
         fitDock()
+        dock.post { linkFocus() }
+    }
+
+    /**
+     * Straight up/down between the top bar and the dock: each button goes to the item right
+     * above/below it (the cards in between are skipped). The cards are reached with ◀ from the
+     * left end of the top bar or the dock.
+     */
+    private fun linkFocus() {
+        val chips = topChips ?: return
+        val top = (0 until chips.childCount).map { chips.getChildAt(it) }.filter { it.isFocusable && it.visibility == View.VISIBLE }
+        val bottom = dockItems().filter { it.visibility == View.VISIBLE }
+        if (top.isEmpty() || bottom.isEmpty()) return
+        val loc = IntArray(2)
+        fun cx(v: View): Int { v.getLocationOnScreen(loc); return loc[0] + (v.width * v.scaleX).toInt() / 2 }
+        fun idOf(v: View): Int { if (v.id == View.NO_ID) v.id = View.generateViewId(); return v.id }
+        val tx = top.map { cx(it) }; val bx = bottom.map { cx(it) }
+        top.forEachIndexed { i, v -> v.nextFocusDownId = idOf(bottom[bx.indices.minByOrNull { Math.abs(bx[it] - tx[i]) }!!]) }
+        bottom.forEachIndexed { i, v -> v.nextFocusUpId = idOf(top[tx.indices.minByOrNull { Math.abs(tx[it] - bx[i]) }!!]) }
+        // ◀ at the left end of the top bar / dock → the cards (prayer first, else matches)
+        val cards = listOfNotNull(prayerCard, matchCard).filter { it.visibility == View.VISIBLE }
+        if (cards.isNotEmpty()) {
+            top[tx.indices.minByOrNull { tx[it] }!!].nextFocusLeftId = idOf(cards.first())
+            bottom[bx.indices.minByOrNull { bx[it] }!!].nextFocusLeftId = idOf(cards.last())
+            cards.first().nextFocusUpId = idOf(top[tx.indices.minByOrNull { tx[it] }!!])
+            cards.last().nextFocusDownId = idOf(bottom[bx.indices.minByOrNull { bx[it] }!!])
+        }
     }
 
     /** All dock items always visible: if they are wider than the screen, the whole dock is scaled down evenly. */

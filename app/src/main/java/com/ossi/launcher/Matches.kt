@@ -25,6 +25,8 @@ object Matches {
         val team: Team, val home: Side, val away: Side, val start: Long,
         /** pre = not started, in = live, post = finished */
         val state: String, val detail: String, val competition: String,
+        /** current minute while live, e.g. "67'" or "45'+2'" */
+        val clock: String = "",
     )
 
     val LEAGUES = listOf(
@@ -92,35 +94,67 @@ object Matches {
      * For each favourite team: today's match (live / finished / later today) or else the next one.
      * Cached for 10 minutes (1 minute while a match is live).
      */
-    fun games(ctx: Context, done: (List<Game>) -> Unit) {
+    fun games(ctx: Context, force: Boolean = false, done: (List<Game>) -> Unit) {
         val list = teams()
         if (list.isEmpty()) { done(emptyList()); return }
         val out = arrayOfNulls<Game>(list.size)
         var left = list.size
         list.forEachIndexed { i, t ->
-            gameOf(ctx, t) { g ->
+            gameOf(ctx, t, force) { g ->
                 out[i] = g
                 if (--left == 0) done(out.filterNotNull())
             }
         }
     }
 
-    private fun gameOf(ctx: Context, t: Team, done: (Game?) -> Unit) {
+    private fun gameOf(ctx: Context, t: Team, force: Boolean, done: (Game?) -> Unit) {
         val c = Net.cache(ctx)
         val key = "m:" + t.league + ":" + t.id
         val cached = c.getString(key, null)
         val at = c.getLong("$key@", 0)
-        val ttl = if (cached?.contains("\"live\":true") == true) 60_000L else 10 * 60_000L
-        if (cached != null && System.currentTimeMillis() - at < ttl) { done(parseSaved(t, cached)); return }
+        val saved = cached?.let { parseSaved(t, it) }
+        val now = System.currentTimeMillis()
+        // live (or should have kicked off): straight from ESPN's live scoreboard, every time
+        if (saved != null && (saved.state == "in" || (saved.state == "pre" && saved.start <= now)) && now - saved.start < 4 * 3600_000L) {
+            live(saved) { g ->
+                if (g != null) { c.edit().putString(key, toSaved(g)).putLong("$key@", now).apply(); done(g) }
+                else fetch(ctx, t, key, cached, done)
+            }
+            return
+        }
+        if (!force && cached != null && now - at < 10 * 60_000L) { done(saved); return }
+        fetch(ctx, t, key, cached, done)
+    }
+
+    /** The team's match on ESPN's live scoreboard (current score and minute), matched by kick-off and teams. */
+    private fun live(g: Game, done: (Game?) -> Unit) {
+        val day = SimpleDateFormat("yyyyMMdd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(g.start))
+        Net.json(BASE + g.team.league + "/scoreboard?dates=" + day + langQ()) { o ->
+            val m = events(g.team, o).firstOrNull {
+                Math.abs(it.start - g.start) < 3 * 3600_000L &&
+                    (it.home.abbr == g.home.abbr || it.home.name == g.home.name || it.away.abbr == g.away.abbr || it.away.name == g.away.name)
+            }
+            done(m)
+        }
+    }
+
+    private fun fetch(ctx: Context, t: Team, key: String, cached: String?, done: (Game?) -> Unit) {
+        val c = Net.cache(ctx)
         // Next matches ("fixture") and the latest results: today's match can be in either list.
         Net.json(BASE + t.league + "/teams/" + t.id + "/schedule?fixture=true" + langQ()) { next ->
             Net.json(BASE + t.league + "/teams/" + t.id + "/schedule?" + langQ().drop(1)) { past ->
                 val all = events(t, next) + events(t, past)
-                val g = pick(all)
-                if (g != null) {
-                    c.edit().putString(key, toSaved(g)).putLong("$key@", System.currentTimeMillis()).apply()
-                    done(g)
-                } else done(cached?.let { parseSaved(t, it) })
+                val g0 = pick(all)
+                val fin = { g: Game? ->
+                    if (g != null) {
+                        c.edit().putString(key, toSaved(g)).putLong("$key@", System.currentTimeMillis()).apply()
+                        done(g)
+                    } else done(cached?.let { parseSaved(t, it) })
+                }
+                // the schedule's score lags behind during a match: take the live one
+                if (g0 != null && (g0.state == "in" || (g0.state == "pre" && g0.start <= System.currentTimeMillis())))
+                    live(g0) { l -> fin(l ?: g0) }
+                else fin(g0)
             }
         }
     }
@@ -158,11 +192,12 @@ object Matches {
                 if (x.optString("homeAway") == "home") home = s else away = s
             }
             if (home == null || away == null) continue
-            val st = (comp.optJSONObject("status") ?: e.optJSONObject("status"))?.optJSONObject("type")
+            val status = comp.optJSONObject("status") ?: e.optJSONObject("status")
+            val st = status?.optJSONObject("type")
             val compName = e.optJSONObject("league")?.optString("abbreviation")
                 ?: comp.optJSONObject("type")?.optString("abbreviation") ?: ""
             out += Game(t, home, away, parseDate(e.optString("date")), st?.optString("state") ?: "pre",
-                st?.optString("shortDetail") ?: "", compName)
+                st?.optString("shortDetail") ?: "", compName, status?.optString("displayClock") ?: "")
         }
         return out
     }
@@ -185,13 +220,13 @@ object Matches {
         put("live", g.state == "in")
         put("h", JSONObject().put("n", g.home.name).put("a", g.home.abbr).put("l", g.home.logo).put("s", g.home.score))
         put("a", JSONObject().put("n", g.away.name).put("a", g.away.abbr).put("l", g.away.logo).put("s", g.away.score))
-        put("t", g.start); put("st", g.state); put("d", g.detail); put("c", g.competition)
+        put("t", g.start); put("st", g.state); put("d", g.detail); put("c", g.competition); put("k", g.clock)
     }.toString()
 
     private fun parseSaved(t: Team, s: String): Game? = try {
         val o = JSONObject(s)
         fun side(j: JSONObject) = Side(j.optString("n"), j.optString("a"), j.optString("l"), j.optString("s"))
-        Game(t, side(o.getJSONObject("h")), side(o.getJSONObject("a")), o.optLong("t"), o.optString("st"), o.optString("d"), o.optString("c"))
+        Game(t, side(o.getJSONObject("h")), side(o.getJSONObject("a")), o.optLong("t"), o.optString("st"), o.optString("d"), o.optString("c"), o.optString("k"))
     } catch (_: Throwable) { null }
 
     /** Opens Ossi TV on its matches page (older Ossi TV versions just open normally). */
