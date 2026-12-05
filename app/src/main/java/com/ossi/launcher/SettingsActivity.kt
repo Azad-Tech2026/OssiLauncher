@@ -99,7 +99,7 @@ class SettingsActivity : Activity() {
     private fun build(tab: Int, row: Int) {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = if (prayerMode) MosqueDrawable(true) else GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            background = if (prayerMode) getDrawable(R.drawable.prayer_bg) else GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0xFF0B1020.toInt(), 0xFF121833.toInt(), 0xFF0B1020.toInt()))
             setPadding(dp(36f), dp(30f), dp(36f), dp(30f))
         }

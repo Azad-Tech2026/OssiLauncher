@@ -125,6 +125,8 @@ object T {
         "pm_karachi" to "كراتشي", "pm_gulf" to "منطقة الخليج", "pm_kuwait" to "الكويت", "pm_qatar" to "قطر", "pm_singapore" to "سنغافورة",
         "pm_turkey" to "تركيا · ديانت", "pm_france" to "فرنسا · UOIF", "pm_tunisia" to "تونس",
         "o_mrot" to "تبديل الفريق كل",
+        "p_local" to "الوقت المحلي", "p_meaning" to "المعنى:",
+        "v_running" to "شغّال", "v_stopped" to "متوقف",
     )
 
     private val de = mapOf(
@@ -237,6 +239,8 @@ object T {
         "pm_karachi" to "Karatschi", "pm_gulf" to "Golfregion", "pm_kuwait" to "Kuwait", "pm_qatar" to "Katar", "pm_singapore" to "Singapur",
         "pm_turkey" to "Türkei · Diyanet", "pm_france" to "Frankreich · UOIF", "pm_tunisia" to "Tunesien",
         "o_mrot" to "Team wechseln alle",
+        "p_local" to "Ortszeit", "p_meaning" to "Bedeutung:",
+        "v_running" to "an", "v_stopped" to "aus",
     )
 
     private val en = mapOf(
@@ -349,6 +353,8 @@ object T {
         "pm_karachi" to "Karachi", "pm_gulf" to "Gulf region", "pm_kuwait" to "Kuwait", "pm_qatar" to "Qatar", "pm_singapore" to "Singapore",
         "pm_turkey" to "Turkey · Diyanet", "pm_france" to "France · UOIF", "pm_tunisia" to "Tunisia",
         "o_mrot" to "Switch team every",
+        "p_local" to "Local time", "p_meaning" to "Meaning:",
+        "v_running" to "on", "v_stopped" to "off",
     )
 
     private val all = mapOf("ar" to ar, "de" to de, "en" to en)

@@ -115,7 +115,11 @@ class PrayerActivity : Activity() {
     private lateinit var dateH: TextView
     private lateinit var duaText: TextView
     private lateinit var duaSrc: TextView
-    private val cards = ArrayList<Triple<LinearLayout, TextView, TextView>>()
+    private lateinit var duaMeaning: TextView
+    private lateinit var nextIcon: ImageView
+    private lateinit var adhanState: TextView
+    private val cards = ArrayList<Triple<LinearLayout, ImageView, TextView>>()
+    private val cardNames = ArrayList<TextView>()
     private var place: Place? = null
     private var times = LongArray(6)
     private var nextAt = 0L
@@ -137,93 +141,122 @@ class PrayerActivity : Activity() {
         build()
     }
 
+    private fun icon(res: Int, color: Int, size: Float): ImageView = ImageView(this).apply {
+        setImageResource(res); setColorFilter(color)
+        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+    }
+
+    /** Icon + text side by side, centred. */
+    private fun iconLine(res: Int, color: Int, size: Float, tv: TextView, gap: Float = 8f): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            addView(tv)
+            addView(icon(res, color, size).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(gap) })
+        }
+
     private fun build() {
         builtVersion = Prefs.version
-        cards.clear()
+        cards.clear(); cardNames.clear()
         val root = FrameLayout(this)
         Ui.direction(root)
-        root.background = MosqueDrawable(true)
+        // night sky with the lit mosque (Kawa's picture)
+        root.background = getDrawable(R.drawable.prayer_bg)
+        place = Prayer.place()
 
-        // top row: logo · (title + city, centred) · buttons (settings, refresh, back)
-        val top = FrameLayout(this)
-        top.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, FrameLayout.LayoutParams(dp(54f), dp(54f), Gravity.START or Gravity.CENTER_VERTICAL))
-        val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val settingsBtn = roundButton("⚙") {
+        // buttons at the top corner: settings · refresh · back
+        val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        val settingsBtn = roundButton(R.drawable.ic_settings) {
             startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_MODE, SettingsActivity.MODE_PRAYER))
         }
         btns.addView(settingsBtn)
-        btns.addView(roundButton("⟳") { refresh() })
-        btns.addView(roundButton(if (Prefs.rtl) "→" else "←") { finish() })
-        top.addView(btns, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL))
-        val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        head.line(Ui.text(this, "", 28f, bold = true).apply {
-            text = android.text.SpannableString(T.s("prayer_title_a") + " " + T.s("prayer_title_b")).also {
-                it.setSpan(android.text.style.ForegroundColorSpan(Gold.LIGHT), T.s("prayer_title_a").length + 1, it.length, 0)
-            }
-        })
-        place = Prayer.place()
-        head.line(Ui.text(this, "📍 " + (place?.label ?: T.s("city_choose")), 13f, color = 0xE6FFFFFF.toInt()).apply { maxLines = 1 })
-        top.addView(head, FrameLayout.LayoutParams(dp(520f), -2, Gravity.CENTER))
-        root.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { setMargins(dp(30f), dp(14f), dp(30f), 0) })
+        btns.addView(roundButton(R.drawable.ic_refresh) { refresh() })
+        btns.addView(roundButton(R.drawable.ic_back) { finish() })
+        root.addView(btns, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.LEFT).apply { setMargins(dp(26f), dp(18f), 0, 0) })
 
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        // dome outline, title (first word gold), city with a gold pin
+        col.line(ImageView(this).apply { setImageResource(R.drawable.ic_dome) })
+        val a1 = T.s("prayer_title_a"); val a2 = T.s("prayer_title_b")
+        col.line(Ui.text(this, "", 30f, bold = true).apply {
+            includeFontPadding = false
+            text = android.text.SpannableString("$a1 $a2").also { it.setSpan(android.text.style.ForegroundColorSpan(0xFFF2C94C.toInt()), 0, a1.length, 0) }
+        }, 2f)
+        val cityText = place?.let { it.name + " - " + it.country.substringAfterLast(", ").trim() } ?: T.s("city_choose")
+        col.line(iconLine(R.drawable.ic_place, 0xFFF2C94C.toInt(), 18f, Ui.text(this, cityText, 15f).apply { maxLines = 1 }, 6f), 4f)
 
-        // main card: next prayer | now
+        // main card: next prayer (right) | local time (left)
         val mainCard = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply { cornerRadius = dp(26f).toFloat(); setColor(0xCC0C1A3A.toInt()); setStroke(dp(1f), 0x33FFFFFF) }
-            setPadding(dp(10f), dp(14f), dp(10f), dp(14f))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xCC16306A.toInt(), 0xCC0C1A44.toInt())).apply {
+                cornerRadius = dp(28f).toFloat(); setStroke(dp(1.5f), 0x8099B4FF.toInt())
+            }
+            setPadding(dp(10f), dp(12f), dp(10f), dp(12f))
         }
         val nextCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        nextCol.line(Ui.text(this, T.s("p_next"), 14f, bold = true, color = Gold.SKY))
-        nextName = Ui.text(this, "", 32f, bold = true)
-        nextCol.line(nextName)
-        countdown = Ui.text(this, "", 22f, bold = true).apply {
-            background = Gold.pill(dp(16f).toFloat()); setPadding(dp(26f), dp(2f), dp(26f), dp(4f))
-            textDirection = View.TEXT_DIRECTION_LTR
-        }
-        nextCol.line(countdown, 6f)
-        val nowCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-        nowCol.line(Ui.text(this, "🕓 " + T.s("p_now"), 12f, color = 0xD9FFFFFF.toInt()))
-        nowTime = Ui.text(this, "", 42f, bold = true).apply { includeFontPadding = false; textDirection = View.TEXT_DIRECTION_LTR }
-        nowCol.line(nowTime)
-        dateG = Ui.text(this, "", 12.5f, color = 0xE6FFFFFF.toInt()); nowCol.line(dateG, 2f)
-        dateH = Ui.text(this, "", 12.5f, color = 0xE6FFFFFF.toInt()); nowCol.line(dateH)
-        mainCard.addView(nextCol, LinearLayout.LayoutParams(0, -2, 1f))
-        mainCard.addView(View(this).apply { setBackgroundColor(0x33FFFFFF) }, LinearLayout.LayoutParams(dp(1f), dp(90f)))
-        mainCard.addView(nowCol, LinearLayout.LayoutParams(0, -2, 1f))
-        col.addView(mainCard, LinearLayout.LayoutParams(dp(560f), -2).apply { bottomMargin = dp(18f) })
-
-        // the six times
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val icons = listOf("☾", "☀", "☀", "☀", "☀", "☾")
-        for (i in 0..5) {
-            val c = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                setPadding(0, dp(10f), 0, dp(10f))
+        nextCol.line(Ui.text(this, T.s("p_next"), 14f, bold = true))
+        nextName = Ui.text(this, "", 32f, bold = true).apply { includeFontPadding = false }
+        nextIcon = icon(R.drawable.ic_moon, 0xFFCFE0FF.toInt(), 30f)
+        nextCol.line(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            addView(nextName); addView(nextIcon.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(12f) })
+        }, 2f)
+        countdown = Ui.text(this, "", 22f, bold = true).apply { textDirection = View.TEXT_DIRECTION_LTR }
+        val pill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFFF5C542.toInt(), 0xFFC9930F.toInt())).apply {
+                cornerRadius = dp(20f).toFloat(); setStroke(dp(1f), 0x66FFFFFF)
             }
-            val ic = Ui.text(this, icons[i], 18f, color = Gold.LIGHT)
-            c.line(ic)
-            c.line(Ui.text(this, T.s(Prayer.NAMES[i]), 15f, bold = true))
-            val t = Ui.text(this, "--:--", 28f, bold = true).apply { textDirection = View.TEXT_DIRECTION_LTR }
-            c.line(t)
-            row.addView(c, LinearLayout.LayoutParams(0, dp(108f), 1f).apply { marginStart = dp(5f); marginEnd = dp(5f) })
-            cards += Triple(c, ic, t)
+            setPadding(dp(28f), dp(3f), dp(28f), dp(4f))
+            addView(icon(R.drawable.ic_timer, Color.WHITE, 20f).apply { (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(10f) })
+            addView(countdown)
         }
-        col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { marginStart = dp(30f); marginEnd = dp(30f) })
-        root.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = dp(84f) })
+        nextCol.addView(pill, LinearLayout.LayoutParams(dp(210f), -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(6f) })
+        adhanState = Ui.text(this, "", 12f, color = 0xE6FFFFFF.toInt())
+        nextCol.line(iconLine(R.drawable.ic_volume, 0xE6FFFFFF.toInt(), 14f, adhanState, 6f), 6f)
 
-        // dua strip
+        val nowCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        nowCol.line(iconLine(R.drawable.ic_timer, Color.WHITE, 16f, Ui.text(this, T.s("p_local"), 14f, bold = true), 6f))
+        nowTime = Ui.text(this, "", 46f, bold = true).apply { includeFontPadding = false; textDirection = View.TEXT_DIRECTION_LTR }
+        nowCol.line(nowTime, 2f)
+        dateG = Ui.text(this, "", 13f)
+        dateH = Ui.text(this, "", 13f)
+        nowCol.line(iconLine(R.drawable.ic_calendar, 0xE6FFFFFF.toInt(), 15f, dateG), 4f)
+        nowCol.line(iconLine(R.drawable.ic_calendar, 0xE6FFFFFF.toInt(), 15f, dateH), 4f)
+
+        mainCard.addView(nextCol, LinearLayout.LayoutParams(0, -2, 1f))
+        mainCard.addView(View(this).apply { setBackgroundColor(0x4099B4FF) }, LinearLayout.LayoutParams(dp(1f), dp(120f)))
+        mainCard.addView(nowCol, LinearLayout.LayoutParams(0, -2, 1f))
+        col.addView(mainCard, LinearLayout.LayoutParams(dp(560f), -2).apply { topMargin = dp(10f); bottomMargin = dp(18f) })
+
+        // the six times, Fajr first on the left (as in the design)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        for (i in 0..5) {
+            val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+            val ic = icon(if (i == 0 || i == 5) R.drawable.ic_moon else R.drawable.ic_sun, 0xFFF2C94C.toInt(), 22f)
+            c.line(ic)
+            val name = Ui.text(this, T.s(Prayer.NAMES[i]), 15f, bold = true)
+            c.line(name, 2f)
+            val t = Ui.text(this, "--:--", 30f, bold = true).apply { includeFontPadding = false; textDirection = View.TEXT_DIRECTION_LTR }
+            c.line(t, 2f)
+            row.addView(c, LinearLayout.LayoutParams(0, dp(100f), 1f).apply { marginStart = dp(6f); marginEnd = dp(6f) })
+            cards += Triple(c, ic, t); cardNames += name
+        }
+        col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { marginStart = dp(40f); marginEnd = dp(40f) })
+        root.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.TOP).apply { topMargin = dp(12f) })
+
+        // dua strip: gold frame with pointed ends and a star ornament on each side
         val dua = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            background = GradientDrawable().apply { cornerRadius = dp(40f).toFloat(); setColor(0xE60A1630.toInt()); setStroke(dp(1.5f), Gold.GOLD) }
-            setPadding(dp(30f), dp(8f), dp(30f), dp(10f))
+            background = DuaFrame(dp(1.8f).toFloat())
+            setPadding(dp(90f), dp(6f), dp(90f), dp(8f))
             visibility = if (Prefs.int("pDuaOn", 0) == 0) View.VISIBLE else View.GONE
         }
-        duaSrc = Ui.text(this, "", 10f, color = Gold.GOLD)
-        duaText = Ui.text(this, "", 19f, bold = true).apply { maxLines = 2 }
-        dua.line(duaSrc); dua.line(duaText)
-        root.addView(dua, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(40f), 0, dp(40f), dp(18f)) })
+        duaSrc = Ui.text(this, "", 11f, color = 0xFFF2C94C.toInt())
+        duaText = Ui.text(this, "", 21f, bold = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        duaMeaning = Ui.text(this, "", 12f, color = 0xE6FFFFFF.toInt()).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        dua.line(duaSrc); dua.line(duaText); dua.line(duaMeaning)
+        root.addView(dua, FrameLayout.LayoutParams(-1, dp(84f), Gravity.BOTTOM).apply { setMargins(dp(70f), 0, dp(70f), dp(14f)) })
 
         setContentView(root)
         Ui.hideSystemUi(root)
@@ -233,15 +266,49 @@ class PrayerActivity : Activity() {
         showDua()
     }
 
-    private fun roundButton(sym: String, onClick: () -> Unit): TextView = Ui.text(this, sym, 18f, bold = true).apply {
-        gravity = Gravity.CENTER; isFocusable = true; isClickable = true
+    /** Gold outline with pointed left/right ends and an 8-point star ornament at each end. */
+    private class DuaFrame(private val stroke: Float) : Drawable() {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun draw(c: Canvas) {
+            val b = bounds; val w = b.width().toFloat(); val h = b.height().toFloat()
+            val tip = h * 0.45f; val r = h * 0.18f
+            val path = Path().apply {
+                moveTo(tip, 0f); lineTo(w - tip, 0f); lineTo(w, h / 2); lineTo(w - tip, h); lineTo(tip, h); lineTo(0f, h / 2); close()
+            }
+            p.style = Paint.Style.FILL; p.color = 0xE60A1740.toInt(); c.drawPath(path, p)
+            p.style = Paint.Style.STROKE; p.strokeWidth = stroke; p.color = 0xFFF2C94C.toInt()
+            p.setShadowLayer(stroke * 4, 0f, 0f, 0xAAF2C94C.toInt())
+            c.drawPath(path, p); p.clearShadowLayer()
+            for (cx in floatArrayOf(tip + r * 1.2f, w - tip - r * 1.2f)) {
+                val cy = h / 2
+                val star = Path()
+                for (k in 0 until 16) {
+                    val ang = Math.PI * k / 8 - Math.PI / 2
+                    val rr = if (k % 2 == 0) r else r * 0.55f
+                    val x = cx + (rr * Math.cos(ang)).toFloat(); val y = cy + (rr * Math.sin(ang)).toFloat()
+                    if (k == 0) star.moveTo(x, y) else star.lineTo(x, y)
+                }
+                star.close()
+                c.drawPath(star, p)
+                c.drawCircle(cx, cy, r * 0.3f, p)
+            }
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(cf: ColorFilter?) {}
+        @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    private fun roundButton(res: Int, onClick: () -> Unit): FrameLayout = FrameLayout(this).apply {
+        isFocusable = true; isClickable = true
         fun bg(f: Boolean) = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL; setColor(if (f) 0x33D6B26A else 0x14FFFFFF); setStroke(dp(if (f) 2.5f else 1f), if (f) Gold.LIGHT else 0x44FFFFFF)
+            shape = GradientDrawable.OVAL; setColor(if (f) 0x40F2C94C else 0x1AFFFFFF); setStroke(dp(if (f) 2.5f else 1.2f), if (f) 0xFFF2C94C.toInt() else 0x66FFFFFF)
         }
         background = bg(false)
+        addView(ImageView(this@PrayerActivity).apply { setImageResource(res); setColorFilter(Color.WHITE) },
+            FrameLayout.LayoutParams(dp(22f), dp(22f), Gravity.CENTER))
         setOnFocusChangeListener { v, has -> v.background = bg(has) }
         setOnClickListener { onClick() }
-        layoutParams = LinearLayout.LayoutParams(dp(42f), dp(42f)).apply { marginStart = dp(10f) }
+        layoutParams = LinearLayout.LayoutParams(dp(46f), dp(46f)).apply { marginEnd = dp(12f) }
     }
 
     private fun refresh() {
@@ -250,23 +317,29 @@ class PrayerActivity : Activity() {
         times = Prayer.times(Calendar.getInstance(tz), p)
         val (idx, at) = Prayer.next(p)
         nextAt = at
-        nextName.text = (if (idx == 0 || idx == 5) "☾ " else "☀ ") + T.s(Prayer.NAMES[idx])
+        nextName.text = T.s(Prayer.NAMES[idx])
+        nextIcon.setImageResource(if (idx == 0 || idx == 5) R.drawable.ic_moon else R.drawable.ic_sun)
+        adhanState.text = T.s("pa_auto") + " : " + T.s(if (Adhan.auto) "v_running" else "v_stopped")
         // current time slot: the last time that has already begun (before Fajr: still Isha)
         val now0 = System.currentTimeMillis()
         val current = (5 downTo 0).firstOrNull { times[it] <= now0 } ?: 5
         cards.forEachIndexed { i, (c, ic, t) ->
             t.text = Gold.clock(times[i], tz)
             val on = i == current
-            c.background = if (on) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFFD4AD62.toInt(), Gold.DARK)).apply {
-                cornerRadius = dp(16f).toFloat(); setStroke(dp(2f), Gold.LIGHT)
-            } else GradientDrawable().apply { cornerRadius = dp(16f).toFloat(); setColor(0xD90D1D40.toInt()); setStroke(dp(1f), 0x2EFFFFFF) }
-            ic.setTextColor(if (on) Color.WHITE else Gold.LIGHT)
+            c.background = if (on) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFFF5C542.toInt(), 0xFFB8860B.toInt())).apply {
+                cornerRadius = dp(20f).toFloat(); setStroke(dp(2f), 0xFFFFF1B8.toInt())
+            } else GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xCC16306A.toInt(), 0xCC0B1A46.toInt())).apply {
+                cornerRadius = dp(20f).toFloat(); setStroke(dp(1.2f), 0x7099B4FF)
+            }
+            ic.setColorFilter(if (on) Color.WHITE else 0xFFF2C94C.toInt())
             c.scaleX = if (on) 1.05f else 1f; c.scaleY = c.scaleX
         }
         val now = System.currentTimeMillis()
-        val g = when (Prefs.lang) { "ar" -> "EEEE، d MMMM yyyy"; "de" -> "EEEE, d. MMMM yyyy"; else -> "EEEE, d MMMM yyyy" }
-        dateG.text = SimpleDateFormat(g, T.locale()).apply { timeZone = tz }.format(Date(now))
-        dateH.text = Gold.hijri(now)
+        val g = when (Prefs.lang) { "ar" -> "EEEE, d MMMM yyyy"; "de" -> "EEEE, d. MMMM yyyy"; else -> "EEEE, d MMMM yyyy" }
+        // Arabic month names as in "5 ديسمبر" (Latin digits)
+        val loc = if (Prefs.lang == "ar") Locale.forLanguageTag("ar-EG-u-nu-latn") else T.locale()
+        dateG.text = SimpleDateFormat(g, loc).apply { timeZone = tz }.format(Date(now))
+        dateH.text = Gold.hijri(now) + if (Prefs.lang == "ar") " هـ" else " AH"
         tick()
     }
 
@@ -289,7 +362,10 @@ class PrayerActivity : Activity() {
         main.removeCallbacks(duaRotate)
         val d = Prayer.DUAS[duaIndex.mod(Prayer.DUAS.size)]
         duaText.text = d.text
-        duaSrc.text = "— " + d.source + " —"
+        duaSrc.text = d.source
+        duaMeaning.text = android.text.SpannableString(T.s("p_meaning") + " " + d.meaning).also {
+            it.setSpan(android.text.style.ForegroundColorSpan(0xFFF2C94C.toInt()), 0, T.s("p_meaning").length, 0)
+        }
         val sec = intArrayOf(30, 60, 120, 300)[Prefs.int("pDuaEvery", 1).coerceIn(0, 3)]
         main.postDelayed(duaRotate, sec * 1000L)
     }
