@@ -425,11 +425,14 @@ class MainActivity : Activity() {
         // middle, all centred: day ("Today") above the time / score, competition under it
         // live: "● مباشر" on top, the score, and the current minute (e.g. 67') under it
         val live = g.state == "in"
-        val sub = when (g.state) { "in" -> g.clock.ifBlank { g.detail }; "post" -> T.s("m_final"); else -> g.competition }
+        // live: the minute sits right beside "● مباشر" (e.g. "● مباشر  67'"), the league under the score
+        val minute = g.clock.ifBlank { g.detail }.takeIf { it.isNotBlank() && it != "0'" }
+        val sub = when (g.state) { "post" -> T.s("m_final"); else -> g.competition }
+        val top = if (live) "● " + T.s("m_live") + (minute?.let { "  \u2066$it\u2069" } ?: "") else Matches.dayLabel(g.start)
         val mid = centred(
-            Ui.text(this, if (live) "● " + T.s("m_live") else Matches.dayLabel(g.start), 10f, bold = true, color = if (live) 0xFFFF5370.toInt() else 0xE6FFFFFF.toInt(), shadow = true),
+            Ui.text(this, top, if (live) 11f else 10f, bold = true, color = if (live) 0xFFFF5370.toInt() else 0xE6FFFFFF.toInt(), shadow = true).apply { maxLines = 1 },
             Ui.text(this, big, 18f, bold = true, shadow = true).apply { textDirection = View.TEXT_DIRECTION_LTR },
-            Ui.text(this, sub, if (live) 12f else 9f, bold = live, color = if (live) 0xFF7CFFB2.toInt() else 0xCCFFFFFF.toInt(), shadow = true).apply { maxLines = 1; textDirection = View.TEXT_DIRECTION_LTR })
+            Ui.text(this, sub, 9f, color = 0xCCFFFFFF.toInt(), shadow = true).apply { maxLines = 1 })
         row.addView(mid, LinearLayout.LayoutParams(dp(96f), -2))
         row.addView(teamView(g.away), LinearLayout.LayoutParams(0, -2, 1f))
         c.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(1f) })
