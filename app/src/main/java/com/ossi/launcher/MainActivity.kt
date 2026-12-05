@@ -165,24 +165,22 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             clipChildren = false; clipToPadding = false
-            setPadding(dp(30f), dp(8f), dp(30f), dp(8f))
+            // the clock side sits close to the screen edge, away from the buttons
+            setPaddingRelative(dp(26f), dp(8f), dp(14f), dp(8f))
         }
-        // Logo + buttons scroll if the screen is narrow, so the clock always keeps its full width.
-        val chipsScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false; clipChildren = false; clipToPadding = false
-        }
+        // Logo + buttons: fixed (no scrolling); they get the space the clock and weather leave.
         val chips = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            clipChildren = false; clipToPadding = false
-            setPadding(0, dp(6f), 0, dp(6f))
+            // never drawn over the clock/weather: whatever doesn't fit is cut at its own edge
+            clipChildren = true; clipToPadding = false
+            setPadding(dp(4f), dp(6f), dp(4f), dp(6f))
         }
-        chipsScroll.addView(chips)
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         // Round logo with a transparent background (no square around it).
-        chips.addView(logo, LinearLayout.LayoutParams(dp(64f), dp(64f)).apply { marginEnd = dp(20f) })
+        chips.addView(logo, LinearLayout.LayoutParams(dp(60f), dp(60f)).apply { marginEnd = dp(14f) })
         // Order: Settings, update status, Photos, My apps, Wi-Fi
         chips.addView(Ui.navChip(this, T.s("settings"), getDrawable(R.drawable.ic_settings)) {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -207,7 +205,7 @@ class MainActivity : Activity() {
         chips.addView(Ui.navChip(this, T.s("wifi"), getDrawable(R.drawable.ic_wifi)) {
             startActivity(Intent(this, NetworkActivity::class.java))
         })
-        bar.addView(chipsScroll, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(chips, LinearLayout.LayoutParams(0, -2, 1f))
 
         // Clock (+ date) and the weather beside it, always left-to-right: [time/date] | [weather]
         val area = LinearLayout(this).apply {
@@ -219,7 +217,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = if (Prefs.dateCentered) Gravity.CENTER_HORIZONTAL else Gravity.START
             }
-            clock = Ui.text(this, "", (if (Prefs.clockStyle == 6) 34f else 30f) * Prefs.clockScale).apply {
+            clock = Ui.text(this, "", 30f * Prefs.clockScale).apply {
                 includeFontPadding = false; setSingleLine(true)
             }.also { Ui.styleClock(this, it) }
             clockCol.addView(clock)
@@ -232,16 +230,18 @@ class MainActivity : Activity() {
         }
         if (Weather.shown) {
             if (!Prefs.bigClock) area.addView(View(this).apply { setBackgroundColor(0x66FFFFFF) },
-                LinearLayout.LayoutParams(dp(1f), dp(42f)).apply { marginStart = dp(14f); marginEnd = dp(14f) })
+                LinearLayout.LayoutParams(dp(1f), dp(42f)).apply { marginStart = dp(12f); marginEnd = dp(12f) })
             val wcol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
             weatherTemp = Ui.text(this, "", 22f * Prefs.clockScale, bold = true, shadow = true).apply { setSingleLine(true) }
-            weatherCity = Ui.text(this, "", 11f, color = 0xDDFFFFFF.toInt(), shadow = true).apply { setSingleLine(true); maxWidth = dp(110f) }
+            weatherCity = Ui.text(this, "", 11f, color = 0xDDFFFFFF.toInt(), shadow = true).apply {
+                setSingleLine(true); maxWidth = dp(90f); ellipsize = android.text.TextUtils.TruncateAt.END
+            }
             wcol.addView(weatherTemp); wcol.addView(weatherCity)
             wcol.visibility = View.GONE
             weatherBox = wcol
             area.addView(wcol)
         }
-        bar.addView(area, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(16f) })
+        bar.addView(area, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10f) })
         return bar
     }
 
@@ -263,10 +263,43 @@ class MainActivity : Activity() {
         setStroke(dp(if (focused) 2.5f else 1f), if (focused) Ui.accent else 0x2EFFFFFF)
     }
 
-    private fun focusable(card: LinearLayout, art: android.graphics.drawable.Drawable? = null, onClick: () -> Unit) {
+    /**
+     * Card background from a picture: fills the card (centre crop), rounded corners,
+     * a dark veil on top so the white text stays readable, and the frame (accent colour while chosen).
+     */
+    private class ArtDrawable(private val bmp: Bitmap?, private val radius: Float, private val stroke: Float, private val edge: Int) :
+        android.graphics.drawable.Drawable() {
+        private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+        override fun draw(c: android.graphics.Canvas) {
+            val r = android.graphics.RectF(bounds)
+            val clip = android.graphics.Path().apply { addRoundRect(r, radius, radius, android.graphics.Path.Direction.CW) }
+            c.save(); c.clipPath(clip)
+            if (bmp != null) {
+                val sc = maxOf(r.width() / bmp.width, r.height() / bmp.height)
+                val w = bmp.width * sc; val h = bmp.height * sc
+                c.drawBitmap(bmp, null, android.graphics.RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2), p)
+            } else { p.color = 0xF00B1430.toInt(); c.drawRect(r, p) }
+            p.shader = android.graphics.LinearGradient(0f, r.top, 0f, r.bottom, 0x66000000, 0x99000000.toInt(), android.graphics.Shader.TileMode.CLAMP)
+            c.drawRect(r, p); p.shader = null
+            c.restore()
+            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = stroke; p.color = edge
+            val half = stroke / 2
+            c.drawRoundRect(android.graphics.RectF(r.left + half, r.top + half, r.right - half, r.bottom - half), radius, radius, p)
+            p.style = android.graphics.Paint.Style.FILL
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+    }
+
+    private fun focusable(card: LinearLayout, art: Int = 0, onClick: () -> Unit) {
         card.isFocusable = true; card.isClickable = true
-        fun bg(f: Boolean) = if (art == null) cardBg(f) else android.graphics.drawable.LayerDrawable(arrayOf(cardBg(f), art))
+        val bmp = if (art != 0) android.graphics.BitmapFactory.decodeResource(resources, art) else null
+        fun bg(f: Boolean): android.graphics.drawable.Drawable =
+            if (art == 0) cardBg(f)
+            else ArtDrawable(bmp, dp(16f).toFloat(), dp(if (f) 2.5f else 1f).toFloat(), if (f) Ui.accent else 0x40FFFFFF)
         card.background = bg(false)
+        card.clipToOutline = false
         card.setOnFocusChangeListener { v, has ->
             v.background = bg(has)
             v.animate().scaleX(if (has) 1.04f else 1f).scaleY(if (has) 1.04f else 1f).setDuration(110).start()
@@ -274,38 +307,41 @@ class MainActivity : Activity() {
         card.setOnClickListener { onClick() }
     }
 
+    /** Small column whose lines are all centred. */
+    private fun centred(vararg views: View): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+        for (v in views) addView(v, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+    }
+
     private fun buildCards(): LinearLayout {
         cardsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false }
         if (Prefs.int("pCardOn", 0) == 0) {
-            // [next prayer · name · time]   [time left]   over a small mosque drawing
+            // two centred halves: [next prayer · name · time]  |  [time left]
             val c = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(14f), dp(10f), dp(14f), dp(10f))
+                setPadding(dp(10f), dp(8f), dp(10f), dp(8f))
             }
-            focusable(c, MosqueDrawable(false).apply { alpha = 110 }) { startActivity(Intent(this, PrayerActivity::class.java)) }
-            val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            left.addView(Ui.text(this, "🕌 " + T.s("p_next"), 10f, color = 0xCCFFFFFF.toInt()))
-            pName = Ui.text(this, "", 19f, bold = true); left.addView(pName)
-            pTime = Ui.text(this, "", 13f, bold = true).apply { textDirection = View.TEXT_DIRECTION_LTR }; left.addView(pTime)
-            c.addView(left, LinearLayout.LayoutParams(0, -2, 1f))
-            val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-            right.addView(Ui.text(this, T.s("p_left"), 10f, color = 0xCCFFFFFF.toInt()))
-            pLeft = Ui.text(this, "", 22f, bold = true, color = Gold.LIGHT).apply { textDirection = View.TEXT_DIRECTION_LTR }
-            right.addView(pLeft)
-            c.addView(right)
+            focusable(c, R.drawable.card_prayer) { startActivity(Intent(this, PrayerActivity::class.java)) }
+            pName = Ui.text(this, "", 20f, bold = true, shadow = true)
+            pTime = Ui.text(this, "", 14f, bold = true, shadow = true).apply { textDirection = View.TEXT_DIRECTION_LTR }
+            c.addView(centred(Ui.text(this, T.s("p_next"), 10.5f, color = 0xE6FFFFFF.toInt(), shadow = true), pName, pTime),
+                LinearLayout.LayoutParams(0, -2, 1f))
+            pLeft = Ui.text(this, "", 22f, bold = true, color = Gold.LIGHT, shadow = true).apply { textDirection = View.TEXT_DIRECTION_LTR }
+            c.addView(centred(Ui.text(this, T.s("p_left"), 10.5f, color = 0xE6FFFFFF.toInt(), shadow = true), pLeft),
+                LinearLayout.LayoutParams(0, -2, 1f))
             c.visibility = View.GONE
             prayerCard = c
-            cardsBox.addView(c, LinearLayout.LayoutParams(-1, dp(84f)).apply { bottomMargin = dp(10f) })
+            cardsBox.addView(c, LinearLayout.LayoutParams(-1, dp(88f)).apply { bottomMargin = dp(10f) })
         }
         if (Prefs.int("mCardOn", 0) == 0) {
             val c = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14f), dp(8f), dp(14f), dp(8f))
             }
-            focusable(c) { Matches.openInOssiTv(this) }
+            focusable(c, R.drawable.card_matches) { Matches.openInOssiTv(this) }
             c.visibility = View.GONE
             matchCard = c
-            cardsBox.addView(c, LinearLayout.LayoutParams(-1, dp(92f)))
+            cardsBox.addView(c, LinearLayout.LayoutParams(-1, dp(100f)))
         }
         return cardsBox
     }
@@ -316,6 +352,9 @@ class MainActivity : Activity() {
             if (left != null && pAt > 0) {
                 if (System.currentTimeMillis() >= pAt) refreshPrayerCard() else left.text = Gold.countdown(pAt)
             }
+            // while the home screen stays open: fresh weather every 10 min, matches every 5 min
+            loadWeather()
+            if (matchCard != null && System.currentTimeMillis() - lastGames > 5 * 60_000L) loadGames()
             main.postDelayed(this, 1000L - System.currentTimeMillis() % 1000L)
         }
     }
@@ -324,7 +363,7 @@ class MainActivity : Activity() {
         refreshPrayerCard()
         loadGames()
         main.removeCallbacks(cardTick)
-        if (prayerCard != null) main.post(cardTick)
+        main.post(cardTick)
     }
 
     private fun refreshPrayerCard() {
@@ -342,6 +381,7 @@ class MainActivity : Activity() {
     private fun loadGames() {
         val c = matchCard ?: return
         if (Prefs.int("mDefaults", 0) == 0 && Matches.teams().isEmpty()) {
+            lastGames = System.currentTimeMillis()
             Matches.ensureDefaults { if (!isFinishing && Matches.teams().isNotEmpty()) { lastGames = 0; loadGames() } }
             return
         }
@@ -366,26 +406,25 @@ class MainActivity : Activity() {
         if (games.isEmpty()) return
         val g = games[gameIndex.mod(games.size)]
         c.removeAllViews()
-        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        head.addView(Ui.text(this, "⚽ " + T.s("m_title"), 10f, color = 0xCCFFFFFF.toInt()), LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(Ui.text(this, Matches.dayLabel(g.start), 10f, bold = true, color = if (g.state == "in") 0xFFFF5370.toInt() else 0xCCFFFFFF.toInt()))
-        c.addView(head)
+        c.addView(Ui.text(this, "⚽ " + T.s("m_title"), 10f, color = 0xE6FFFFFF.toInt(), shadow = true))
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
         row.addView(teamView(g.home), LinearLayout.LayoutParams(0, -2, 1f))
-        val mid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         val big = when (g.state) {
             "pre" -> SimpleDateFormat(if (Prefs.clock24) "HH:mm" else "h:mm a", java.util.Locale.US).format(Date(g.start))
             else -> "${g.home.score} - ${g.away.score}"
         }
-        mid.addView(Ui.text(this, big, 17f, bold = true))
+        // middle, all centred: day ("Today") above the time / score, competition under it
         val sub = when (g.state) { "in" -> "● " + T.s("m_live"); "post" -> T.s("m_final"); else -> g.competition }
-        mid.addView(Ui.text(this, sub, 9f, color = if (g.state == "in") 0xFFFF5370.toInt() else 0xCCFFFFFF.toInt()).apply { maxLines = 1 })
-        row.addView(mid, LinearLayout.LayoutParams(dp(84f), -2))
+        val mid = centred(
+            Ui.text(this, Matches.dayLabel(g.start), 10f, bold = true, color = if (g.state == "in") 0xFFFF5370.toInt() else 0xE6FFFFFF.toInt(), shadow = true),
+            Ui.text(this, big, 18f, bold = true, shadow = true).apply { textDirection = View.TEXT_DIRECTION_LTR },
+            Ui.text(this, sub, 9f, color = if (g.state == "in") 0xFFFF5370.toInt() else 0xCCFFFFFF.toInt(), shadow = true).apply { maxLines = 1 })
+        row.addView(mid, LinearLayout.LayoutParams(dp(96f), -2))
         row.addView(teamView(g.away), LinearLayout.LayoutParams(0, -2, 1f))
-        c.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4f) })
+        c.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(1f) })
         if (games.size > 1) {
             val dots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
             for (k in games.indices) dots.addView(View(this).apply {
@@ -412,7 +451,7 @@ class MainActivity : Activity() {
             if (b != null) { logo.setImageBitmap(b); badge.visibility = View.GONE }
         }
         v.addView(frame, LinearLayout.LayoutParams(dp(30f), dp(30f)))
-        v.addView(Ui.text(this, s.name, 10f, bold = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER },
+        v.addView(Ui.text(this, s.name, 10f, bold = true, shadow = true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2f) })
         return v
     }

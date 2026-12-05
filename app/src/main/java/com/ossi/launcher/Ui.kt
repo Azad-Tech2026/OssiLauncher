@@ -107,13 +107,13 @@ object Ui {
         val chip = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(ctx, 16f), dp(ctx, 9f), dp(ctx, 16f), dp(ctx, 9f))
+            setPadding(dp(ctx, 13f), dp(ctx, 8f), dp(ctx, 13f), dp(ctx, 8f))
             isFocusable = true; isClickable = true
-            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(ctx, 10f) }
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(ctx, 8f) }
         }
         val iv = ImageView(ctx).apply { setImageDrawable(icon); tint(this, accent) }
-        chip.addView(iv, LinearLayout.LayoutParams(dp(ctx, 18f), dp(ctx, 18f)).apply { marginEnd = dp(ctx, 9f) })
-        chip.addView(text(ctx, label, 15f, bold = true))
+        chip.addView(iv, LinearLayout.LayoutParams(dp(ctx, 16f), dp(ctx, 16f)).apply { marginEnd = dp(ctx, 7f) })
+        chip.addView(text(ctx, label, 14f, bold = true).apply { setSingleLine(true) })
         fun bg(f: Boolean) = GradientDrawable().apply {
             cornerRadius = dp(ctx, 22f).toFloat()
             setColor(if (f) 0xFF2A3352.toInt() else 0xF01A2036.toInt())
