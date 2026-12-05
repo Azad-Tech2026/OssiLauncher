@@ -172,6 +172,9 @@ class PrayerActivity : Activity() {
         btns.addView(roundButton(R.drawable.ic_refresh) { refresh() })
         btns.addView(roundButton(R.drawable.ic_back) { finish() })
         root.addView(btns, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.LEFT).apply { setMargins(dp(26f), dp(18f), 0, 0) })
+        // the launcher's logo at the top right, as on the home screen
+        root.addView(ImageView(this).apply { setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.FIT_CENTER },
+            FrameLayout.LayoutParams(dp(60f), dp(60f), Gravity.TOP or Gravity.RIGHT).apply { setMargins(0, dp(12f), dp(26f), 0) })
 
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         // dome outline, title (first word gold), city with a gold pin
@@ -229,8 +232,11 @@ class PrayerActivity : Activity() {
         mainCard.addView(nowCol, LinearLayout.LayoutParams(0, -2, 1f))
         col.addView(mainCard, LinearLayout.LayoutParams(dp(560f), -2).apply { topMargin = dp(10f); bottomMargin = dp(18f) })
 
-        // the six times, Fajr first on the left (as in the design)
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_LTR }
+        // the six times, right to left: Fajr on the right, Isha on the left
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; layoutDirection = View.LAYOUT_DIRECTION_RTL
+            clipChildren = false; clipToPadding = false; setPadding(0, dp(4f), 0, dp(4f))
+        }
         for (i in 0..5) {
             val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
             val ic = icon(if (i == 0 || i == 5) R.drawable.ic_moon else R.drawable.ic_sun, 0xFFF2C94C.toInt(), 22f)
@@ -326,13 +332,14 @@ class PrayerActivity : Activity() {
         cards.forEachIndexed { i, (c, ic, t) ->
             t.text = Gold.clock(times[i], tz)
             val on = i == current
-            c.background = if (on) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFFF5C542.toInt(), 0xFFB8860B.toInt())).apply {
-                cornerRadius = dp(20f).toFloat(); setStroke(dp(2f), 0xFFFFF1B8.toInt())
+            // current prayer: a whole yellow card with a clean, unbroken edge (no scaling, so nothing gets cut)
+            c.background = if (on) GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFFFFD54A.toInt(), 0xFFF2B705.toInt())).apply {
+                cornerRadius = dp(20f).toFloat(); setStroke(dp(2.5f), 0xFFFFF3C4.toInt())
             } else GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xCC16306A.toInt(), 0xCC0B1A46.toInt())).apply {
                 cornerRadius = dp(20f).toFloat(); setStroke(dp(1.2f), 0x7099B4FF)
             }
             ic.setColorFilter(if (on) Color.WHITE else 0xFFF2C94C.toInt())
-            c.scaleX = if (on) 1.05f else 1f; c.scaleY = c.scaleX
+            c.scaleX = 1f; c.scaleY = 1f
         }
         val now = System.currentTimeMillis()
         val g = when (Prefs.lang) { "ar" -> "EEEE, d MMMM yyyy"; "de" -> "EEEE, d. MMMM yyyy"; else -> "EEEE, d MMMM yyyy" }

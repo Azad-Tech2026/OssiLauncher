@@ -620,10 +620,9 @@ class MainActivity : Activity() {
         dock.setPadding(dp(30f), dp(30f), dp(30f), dp(8f))
         dock.scaleX = 1f; dock.scaleY = 1f
         if (look == 1) {
-            // one frosted glass bar around the icons (the names pop up above it)
-            val glass = GradientDrawable().apply { cornerRadius = dp(30f).toFloat(); setColor(0x26FFFFFF); setStroke(dp(1f), 0x38FFFFFF) }
-            dock.background = android.graphics.drawable.InsetDrawable(glass, 0, dp(40f), 0, 0)
-            dock.setPadding(dp(16f), dp(8f), dp(16f), dp(10f))
+            // one frosted glass bar; icons and the chosen name stay inside it
+            dock.background = GradientDrawable().apply { cornerRadius = dp(30f).toFloat(); setColor(0x2EFFFFFF); setStroke(dp(1f), 0x40FFFFFF) }
+            dock.setPadding(dp(18f), dp(12f), dp(18f), dp(8f))
         }
         val pinned = AppRepo.pinned(this).mapNotNull { pkg -> AppRepo.find(this, pkg)?.let { pkg to it } }
         var row1: LinearLayout? = null; var row2: LinearLayout? = null
@@ -672,7 +671,9 @@ class MainActivity : Activity() {
         val w = dock.measuredWidth
         val avail = screenW - dp(24f)
         // exact width so nothing gets squeezed; centred; then scaled around its bottom centre
-        dock.layoutParams = FrameLayout.LayoutParams(w, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM)
+        dock.layoutParams = FrameLayout.LayoutParams(w, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply {
+            if (Prefs.int("dockStyle", 0) == 1) bottomMargin = dp(16f)   // glass bar floats a little above the edge
+        }
         val k = if (w > avail) avail.toFloat() / w else 1f
         dock.pivotX = w / 2f
         dock.post { dock.pivotY = dock.height.toFloat() }

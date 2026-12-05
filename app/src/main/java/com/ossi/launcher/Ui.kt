@@ -318,13 +318,9 @@ object Ui {
                     tv.visibility = if (has) View.VISIBLE else View.INVISIBLE
                 }
             }
-            else -> { // 1: glass bar item, name pops up while chosen
+            else -> { // 1: glass bar item; everything stays inside the bar, the name shows under the chosen icon
                 item.orientation = LinearLayout.VERTICAL
-                val tv = text(ctx, label, 13f, bold = true, shadow = true).apply {
-                    gravity = Gravity.CENTER; maxLines = 1; visibility = View.INVISIBLE
-                }
-                val extraG = (dp(ctx, 150f) - dp(ctx, 76f)) / 2
-                item.addView(tv, LinearLayout.LayoutParams(dp(ctx, 150f), -2).apply { bottomMargin = dp(ctx, 16f); marginStart = -extraG; marginEnd = -extraG })
+                item.gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
                 val box = FrameLayout(ctx)
                 fun bg(f: Boolean) = GradientDrawable().apply {
                     cornerRadius = dp(ctx, 18f).toFloat()
@@ -332,12 +328,18 @@ object Ui {
                 }
                 box.background = bg(false)
                 box.addView(iv, FrameLayout.LayoutParams(dp(ctx, 46f), dp(ctx, 46f), Gravity.CENTER))
-                item.addView(box, LinearLayout.LayoutParams(dp(ctx, 64f), dp(ctx, 64f)))
-                item.layoutParams = LinearLayout.LayoutParams(dp(ctx, 76f), -2)
+                item.addView(box, LinearLayout.LayoutParams(dp(ctx, 64f), dp(ctx, 64f)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                val tv = text(ctx, label, 12f, bold = true, shadow = true).apply {
+                    gravity = Gravity.CENTER; maxLines = 1; visibility = View.INVISIBLE
+                    ellipsize = TextUtils.TruncateAt.END
+                }
+                // the name may be a bit wider than the icon, without pushing the neighbours away
+                val extraG = (dp(ctx, 110f) - dp(ctx, 80f)) / 2
+                item.addView(tv, LinearLayout.LayoutParams(dp(ctx, 110f), -2).apply { topMargin = dp(ctx, 6f); marginStart = -extraG; marginEnd = -extraG })
+                item.layoutParams = LinearLayout.LayoutParams(dp(ctx, 80f), -2)
                 item.setOnFocusChangeListener { _, has ->
                     box.background = bg(has)
-                    box.animate().scaleX(if (has) 1.25f else 1f).scaleY(if (has) 1.25f else 1f)
-                        .translationY(if (has) -dp(ctx, 12f).toFloat() else 0f).setDuration(120).start()
+                    box.animate().scaleX(if (has) 1.1f else 1f).scaleY(if (has) 1.1f else 1f).setDuration(120).start()
                     tv.visibility = if (has) View.VISIBLE else View.INVISIBLE
                 }
             }

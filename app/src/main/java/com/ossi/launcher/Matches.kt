@@ -49,13 +49,15 @@ object Matches {
     fun teams(): List<Team> = (0..2).mapNotNull { team(it) }
 
     /** Seconds each team stays on the home card before the next one. */
-    val rotateSec get() = intArrayOf(5, 8, 10)[Prefs.int("mRotate", 1).coerceIn(0, 2)]
+    val rotateSec get() = intArrayOf(5, 8, 10)[Prefs.int("mRotate", 2).coerceIn(0, 2)]
 
     /**
      * First start: Kawa's favourite teams (Barcelona, Real Madrid, Amedspor) are chosen automatically.
      * They are found by name in ESPN's team lists, so no fixed numbers are needed.
      */
     fun ensureDefaults(done: () -> Unit) {
+        // Kawa asked for 10 seconds per match: switch once, he can still change it in the settings
+        if (Prefs.int("mRot10", 0) == 0) { Prefs.setInt("mRotate", 2); Prefs.setInt("mRot10", 1) }
         if (Prefs.int("mDefaults", 0) == 1 || teams().isNotEmpty()) { done(); return }
         teamsOf("esp.1", english = true) { es ->
             teamsOf("tur.1", english = true) { tr ->

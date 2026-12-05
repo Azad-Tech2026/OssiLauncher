@@ -106,17 +106,31 @@ class SettingsActivity : Activity() {
         Ui.direction(page)
 
         // Tabs column
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(Ui.text(this, T.s(if (prayerMode) "prayer_settings" else "settings"), 28f, bold = true).apply { setPadding(dp(8f), 0, dp(8f), dp(18f)) })
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            // prayer settings: the tabs get their own dark glass panel so the mosque picture never hides them
+            if (prayerMode) {
+                background = GradientDrawable().apply { cornerRadius = dp(22f).toFloat(); setColor(0xD90A1736.toInt()); setStroke(dp(1f), 0x55F2C94C) }
+                setPadding(dp(14f), dp(18f), dp(14f), dp(14f))
+            }
+        }
+        if (prayerMode) {
+            // logo + gold title, like the prayer screen
+            val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6f), 0, dp(6f), dp(16f)) }
+            head.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(dp(44f), dp(44f)).apply { marginEnd = dp(10f) })
+            head.addView(Ui.text(this, T.s("prayer_settings"), 22f, bold = true, color = 0xFFF2C94C.toInt()))
+            col.addView(head)
+            col.addView(View(this).apply { setBackgroundColor(0x40F2C94C) }, LinearLayout.LayoutParams(-1, dp(1f)).apply { bottomMargin = dp(12f) })
+        } else col.addView(Ui.text(this, T.s("settings"), 28f, bold = true).apply { setPadding(dp(8f), 0, dp(8f), dp(18f)) })
         tabViews = tabs.mapIndexed { i, t -> tabView(i, t).also { col.addView(it) } }
-        page.addView(col, LinearLayout.LayoutParams(dp(250f), -1))
+        page.addView(col, LinearLayout.LayoutParams(dp(if (prayerMode) 280f else 250f), -1))
 
         // Panel
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
-                cornerRadius = dp(22f).toFloat(); setColor(if (prayerMode) 0x990C1A3A.toInt() else 0x14FFFFFF)
-                if (prayerMode) setStroke(dp(1f), 0x33FFFFFF)
+                cornerRadius = dp(22f).toFloat(); setColor(if (prayerMode) 0xD90A1736.toInt() else 0x14FFFFFF)
+                if (prayerMode) setStroke(dp(1f), 0x55F2C94C)
             }
             setPadding(dp(30f), dp(24f), dp(30f), 0)
         }
@@ -276,7 +290,7 @@ class SettingsActivity : Activity() {
         option("o_wunit", listOf("°C", "°F"), key = "wUnit", set = { Prefs.setInt("wUnit", it); Net.cache(this).edit().remove("wNow").apply() })
         option("o_wshow", onOff(), key = "weatherOn")
         for (i in 0..2) action("o_team${i + 1}", value = { Matches.team(i)?.name ?: T.s("v_pick") }) { pickTeam(i) }
-        option("o_mrot", listOf(5, 8, 10).map { T.f("v_sec", it) }, key = "mRotate", def = 1)
+        option("o_mrot", listOf(5, 8, 10).map { T.f("v_sec", it) }, key = "mRotate", def = 2)
         option("o_mcard", onOff(), key = "mCardOn")
     }
 
