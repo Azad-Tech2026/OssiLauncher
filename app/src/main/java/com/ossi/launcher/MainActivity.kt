@@ -324,10 +324,10 @@ class MainActivity : Activity() {
             focusable(c, R.drawable.card_prayer) { startActivity(Intent(this, PrayerActivity::class.java)) }
             pName = Ui.text(this, "", 20f, bold = true, shadow = true)
             pTime = Ui.text(this, "", 14f, bold = true, shadow = true).apply { textDirection = View.TEXT_DIRECTION_LTR }
-            c.addView(centred(Ui.text(this, T.s("p_next"), 10.5f, color = 0xE6FFFFFF.toInt(), shadow = true), pName, pTime),
+            c.addView(centred(Ui.text(this, T.s("p_next"), 10.5f, color = 0xE6FFFFFF.toInt(), shadow = true), pName!!, pTime!!),
                 LinearLayout.LayoutParams(0, -2, 1f))
             pLeft = Ui.text(this, "", 22f, bold = true, color = Gold.LIGHT, shadow = true).apply { textDirection = View.TEXT_DIRECTION_LTR }
-            c.addView(centred(Ui.text(this, T.s("p_left"), 10.5f, color = 0xE6FFFFFF.toInt(), shadow = true), pLeft),
+            c.addView(centred(Ui.text(this, T.s("p_left"), 10.5f, color = 0xE6FFFFFF.toInt(), shadow = true), pLeft!!),
                 LinearLayout.LayoutParams(0, -2, 1f))
             c.visibility = View.GONE
             prayerCard = c
