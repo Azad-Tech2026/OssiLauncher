@@ -339,6 +339,10 @@ class MainActivity : Activity() {
 
     private fun loadGames() {
         val c = matchCard ?: return
+        if (Prefs.int("mDefaults", 0) == 0 && Matches.teams().isEmpty()) {
+            Matches.ensureDefaults { if (!isFinishing && Matches.teams().isNotEmpty()) { lastGames = 0; loadGames() } }
+            return
+        }
         if (Matches.teams().isEmpty()) { c.visibility = View.GONE; return }
         if (System.currentTimeMillis() - lastGames < 60_000L && games.isNotEmpty()) { showGame(); return }
         lastGames = System.currentTimeMillis()
@@ -386,7 +390,7 @@ class MainActivity : Activity() {
                 background = GradientDrawable().apply { cornerRadius = dp(3f).toFloat(); setColor(if (k == gameIndex.mod(games.size)) 0xFFFFFFFF.toInt() else 0x66FFFFFF) }
             }, LinearLayout.LayoutParams(dp(if (k == gameIndex.mod(games.size)) 12f else 5f), dp(5f)).apply { marginStart = dp(2f); marginEnd = dp(2f) })
             c.addView(dots, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3f) })
-            main.postDelayed(nextGame, 8000)
+            main.postDelayed(nextGame, Matches.rotateSec * 1000L)
         }
         c.visibility = View.VISIBLE
     }

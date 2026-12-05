@@ -48,9 +48,34 @@ object Matches {
     fun setTeam(i: Int, t: Team?) = Prefs.setStr("mTeam$i", t?.save() ?: "")
     fun teams(): List<Team> = (0..2).mapNotNull { team(it) }
 
+    /** Seconds each team stays on the home card before the next one. */
+    val rotateSec get() = intArrayOf(5, 8, 10)[Prefs.int("mRotate", 1).coerceIn(0, 2)]
+
+    /**
+     * First start: Kawa's favourite teams (Barcelona, Real Madrid, Amedspor) are chosen automatically.
+     * They are found by name in ESPN's team lists, so no fixed numbers are needed.
+     */
+    fun ensureDefaults(done: () -> Unit) {
+        if (Prefs.int("mDefaults", 0) == 1 || teams().isNotEmpty()) { done(); return }
+        teamsOf("esp.1", english = true) { es ->
+            teamsOf("tur.1", english = true) { tr ->
+                val picks = listOfNotNull(
+                    es?.firstOrNull { it.name.contains("Barcelona", true) },
+                    es?.firstOrNull { it.name.contains("Real Madrid", true) },
+                    tr?.firstOrNull { it.name.contains("Amed", true) },
+                )
+                if (es != null) {   // only once the lists could be loaded
+                    picks.forEachIndexed { i, t -> Prefs.setStr("mTeam$i", t.save()) }
+                    Prefs.setInt("mDefaults", 1)
+                }
+                done()
+            }
+        }
+    }
+
     /** All teams of a league, A–Z. */
-    fun teamsOf(league: String, done: (List<Team>?) -> Unit) {
-        Net.json(BASE + league + "/teams?limit=200" + langQ()) { o ->
+    fun teamsOf(league: String, english: Boolean = false, done: (List<Team>?) -> Unit) {
+        Net.json(BASE + league + "/teams?limit=200" + (if (english) "&lang=en" else langQ())) { o ->
             val arr = o?.optJSONArray("sports")?.optJSONObject(0)?.optJSONArray("leagues")?.optJSONObject(0)?.optJSONArray("teams")
             if (arr == null) { done(null); return@json }
             val out = ArrayList<Team>()

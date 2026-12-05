@@ -124,6 +124,7 @@ object T {
         "pm_mwl" to "رابطة العالم الإسلامي", "pm_egypt" to "الهيئة المصرية العامة للمساحة", "pm_makkah" to "أم القرى · مكة", "pm_isna" to "أمريكا الشمالية · ISNA",
         "pm_karachi" to "كراتشي", "pm_gulf" to "منطقة الخليج", "pm_kuwait" to "الكويت", "pm_qatar" to "قطر", "pm_singapore" to "سنغافورة",
         "pm_turkey" to "تركيا · ديانت", "pm_france" to "فرنسا · UOIF", "pm_tunisia" to "تونس",
+        "o_mrot" to "تبديل الفريق كل",
     )
 
     private val de = mapOf(
@@ -235,6 +236,7 @@ object T {
         "pm_mwl" to "Muslimische Weltliga", "pm_egypt" to "Ägyptische Vermessungsbehörde", "pm_makkah" to "Umm al-Qura · Mekka", "pm_isna" to "Nordamerika · ISNA",
         "pm_karachi" to "Karatschi", "pm_gulf" to "Golfregion", "pm_kuwait" to "Kuwait", "pm_qatar" to "Katar", "pm_singapore" to "Singapur",
         "pm_turkey" to "Türkei · Diyanet", "pm_france" to "Frankreich · UOIF", "pm_tunisia" to "Tunesien",
+        "o_mrot" to "Team wechseln alle",
     )
 
     private val en = mapOf(
@@ -346,6 +348,7 @@ object T {
         "pm_mwl" to "Muslim World League", "pm_egypt" to "Egyptian General Authority", "pm_makkah" to "Umm al-Qura · Makkah", "pm_isna" to "North America · ISNA",
         "pm_karachi" to "Karachi", "pm_gulf" to "Gulf region", "pm_kuwait" to "Kuwait", "pm_qatar" to "Qatar", "pm_singapore" to "Singapore",
         "pm_turkey" to "Turkey · Diyanet", "pm_france" to "France · UOIF", "pm_tunisia" to "Tunisia",
+        "o_mrot" to "Switch team every",
     )
 
     private val all = mapOf("ar" to ar, "de" to de, "en" to en)

@@ -276,6 +276,7 @@ class SettingsActivity : Activity() {
         option("o_wunit", listOf("°C", "°F"), key = "wUnit", set = { Prefs.setInt("wUnit", it); Net.cache(this).edit().remove("wNow").apply() })
         option("o_wshow", onOff(), key = "weatherOn")
         for (i in 0..2) action("o_team${i + 1}", value = { Matches.team(i)?.name ?: T.s("v_pick") }) { pickTeam(i) }
+        option("o_mrot", listOf(5, 8, 10).map { T.f("v_sec", it) }, key = "mRotate", def = 1)
         option("o_mcard", onOff(), key = "mCardOn")
     }
 
@@ -284,14 +285,14 @@ class SettingsActivity : Activity() {
         val leagues = Matches.LEAGUES
         val labels = listOf(T.s("v_noteam")) + leagues.map { it.flag + "  " + T.s(it.nameKey) }
         Chooser.show(this, T.s("o_team${slot + 1}"), labels) { li ->
-            if (li == 0) { Matches.setTeam(slot, null); rows.forEach { it.refresh() }; return@show }
+            if (li == 0) { Matches.setTeam(slot, null); Prefs.setInt("mDefaults", 1); rows.forEach { it.refresh() }; return@show }
             val lg = leagues[li - 1]
             Ui.toast(this, T.s("loading"))
             Matches.teamsOf(lg.id) { list ->
                 if (list.isNullOrEmpty()) { Ui.toast(this, T.s("net_error")); return@teamsOf }
                 val cur = list.indexOfFirst { it.id == Matches.team(slot)?.id }
-                Chooser.show(this, T.s(lg.nameKey), list.map { it.name }, cur) { ti ->
-                    Matches.setTeam(slot, list[ti])
+                Chooser.show(this, T.s(lg.nameKey), list.map { it.name }, cur, icons = list.map { it.logo }) { ti ->
+                    Matches.setTeam(slot, list[ti]); Prefs.setInt("mDefaults", 1)
                     Net.cache(this).edit().clear().apply()
                     rows.forEach { it.refresh() }
                 }

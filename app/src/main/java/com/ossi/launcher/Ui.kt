@@ -395,7 +395,7 @@ object Ui {
 object Chooser {
     fun show(
         act: android.app.Activity, title: String, labels: List<String>, current: Int = -1,
-        colorOf: ((Int) -> Int)? = null, onPick: (Int) -> Unit,
+        colorOf: ((Int) -> Int)? = null, icons: List<String>? = null, onPick: (Int) -> Unit,
     ) {
         val d = android.app.Dialog(act)
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
@@ -423,6 +423,13 @@ object Chooser {
                 setTextColor(if (i == current) Ui.accent else 0x88FFFFFF.toInt())
             }
             row.addView(dot, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(14f) })
+            // team logos etc. (loaded in the background, cached)
+            val url = icons?.getOrNull(i)
+            if (!url.isNullOrBlank()) {
+                val iv = ImageView(act).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+                row.addView(iv, LinearLayout.LayoutParams(dp(30f), dp(30f)).apply { marginEnd = dp(12f) })
+                Net.bitmap(act, url, "logo_" + url.hashCode()) { b -> if (b != null) iv.setImageBitmap(b) }
+            }
             row.addView(Ui.text(act, label, 17f, bold = i == current, color = colorOf?.invoke(i) ?: Color.WHITE),
                 LinearLayout.LayoutParams(0, -2, 1f))
             fun bg(f: Boolean) = GradientDrawable().apply {
