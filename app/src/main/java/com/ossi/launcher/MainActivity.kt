@@ -277,9 +277,12 @@ class MainActivity : Activity() {
             if (bmp != null) {
                 val sc = maxOf(r.width() / bmp.width, r.height() / bmp.height)
                 val w = bmp.width * sc; val h = bmp.height * sc
+                // see-through: the home photo behind the card still shows a little
+                p.alpha = 150
                 c.drawBitmap(bmp, null, android.graphics.RectF(r.centerX() - w / 2, r.centerY() - h / 2, r.centerX() + w / 2, r.centerY() + h / 2), p)
-            } else { p.color = 0xF00B1430.toInt(); c.drawRect(r, p) }
-            p.shader = android.graphics.LinearGradient(0f, r.top, 0f, r.bottom, 0x66000000, 0x99000000.toInt(), android.graphics.Shader.TileMode.CLAMP)
+                p.alpha = 255
+            } else { p.color = 0x990B1430.toInt(); c.drawRect(r, p) }
+            p.shader = android.graphics.LinearGradient(0f, r.top, 0f, r.bottom, 0x33000000, 0x66000000, android.graphics.Shader.TileMode.CLAMP)
             c.drawRect(r, p); p.shader = null
             c.restore()
             p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = stroke; p.color = edge
