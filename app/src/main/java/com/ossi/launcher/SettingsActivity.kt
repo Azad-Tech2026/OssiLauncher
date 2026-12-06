@@ -173,6 +173,13 @@ class SettingsActivity : Activity() {
             styleTabs()
         }
         v.setOnClickListener { rows.firstOrNull()?.view?.requestFocus() }
+        // OK or the arrow towards the options (◀ in Arabic, ▶ in English) → always the FIRST option
+        v.setOnKeyListener { _, code, ev ->
+            val toward = if (Prefs.rtl) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+            if (code == toward && ev.action == KeyEvent.ACTION_DOWN) {
+                rows.firstOrNull()?.view?.requestFocus(); true
+            } else false
+        }
         return v
     }
 
