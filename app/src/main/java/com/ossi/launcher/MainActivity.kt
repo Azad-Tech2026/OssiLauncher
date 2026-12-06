@@ -529,6 +529,7 @@ class MainActivity : Activity() {
         Adhan.launcherVisible = true
         Adhan.schedule(this)
         refreshCards()
+        dock.post { linkFocus() }   // cards may have been switched on/off in the settings
         AppRepo.refreshIfChanged(this)
         if (builtVersion != AppRepo.version) buildDock()
         restoreFocus()
@@ -677,9 +678,12 @@ class MainActivity : Activity() {
     }
 
     /**
-     * Straight up/down between the top bar and the dock: each button goes to the item right
-     * above/below it (the cards in between are skipped). The cards are reached with ◀ from the
-     * left end of the top bar or the dock.
+     * Remote navigation (Kawa's layout):
+     *  - top bar buttons ⬇ → the dock item right below them,
+     *    except Wi-Fi (the left end of the bar) ⬇ → the prayer card;
+     *  - dock items ⬆ → the top bar button above them,
+     *    except "+" (the left end of the dock) ⬆ → the matches card;
+     *  - between the two cards ⬆⬇, prayer card ⬆ → Wi-Fi, matches card ⬇ → "+".
      */
     private fun linkFocus() {
         val chips = topChips ?: return
@@ -690,15 +694,18 @@ class MainActivity : Activity() {
         fun cx(v: View): Int { v.getLocationOnScreen(loc); return loc[0] + (v.width * v.scaleX).toInt() / 2 }
         fun idOf(v: View): Int { if (v.id == View.NO_ID) v.id = View.generateViewId(); return v.id }
         val tx = top.map { cx(it) }; val bx = bottom.map { cx(it) }
+        val wifi = top[tx.indices.minByOrNull { tx[it] }!!]       // left end of the top bar
+        val add = bottom[bx.indices.minByOrNull { bx[it] }!!]     // left end of the dock ("+")
         top.forEachIndexed { i, v -> v.nextFocusDownId = idOf(bottom[bx.indices.minByOrNull { Math.abs(bx[it] - tx[i]) }!!]) }
         bottom.forEachIndexed { i, v -> v.nextFocusUpId = idOf(top[tx.indices.minByOrNull { Math.abs(tx[it] - bx[i]) }!!]) }
-        // ◀ at the left end of the top bar / dock → the cards (prayer first, else matches)
         val cards = listOfNotNull(prayerCard, matchCard).filter { it.visibility == View.VISIBLE }
         if (cards.isNotEmpty()) {
-            top[tx.indices.minByOrNull { tx[it] }!!].nextFocusLeftId = idOf(cards.first())
-            bottom[bx.indices.minByOrNull { bx[it] }!!].nextFocusLeftId = idOf(cards.last())
-            cards.first().nextFocusUpId = idOf(top[tx.indices.minByOrNull { tx[it] }!!])
-            cards.last().nextFocusDownId = idOf(bottom[bx.indices.minByOrNull { bx[it] }!!])
+            val first = cards.first(); val last = cards.last()
+            wifi.nextFocusDownId = idOf(first)
+            add.nextFocusUpId = idOf(last)
+            first.nextFocusUpId = idOf(wifi)
+            last.nextFocusDownId = idOf(add)
+            if (first !== last) { first.nextFocusDownId = idOf(last); last.nextFocusUpId = idOf(first) }
         }
     }
 
