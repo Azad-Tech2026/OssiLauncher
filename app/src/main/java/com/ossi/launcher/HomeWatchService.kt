@@ -57,9 +57,31 @@ class HomeWatchService : AccessibilityService() {
         instance = this
         @Suppress("DEPRECATION")
         try { registerReceiver(homeKey, IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) } catch (_: Throwable) {}
-        // Service starts during boot: show our home right away.
+        val ownRebind = HomeRepair.justRebound(this)
+        Log.i(TAG, "service connected (own re-bind: $ownRebind)")
         endSession()
-        launchHome()
+        // Service starts (boot, or restarted in the background): Ossi on screen if Amazon's home is in
+        // front — but never pull the user out of an app they are watching.
+        if (amazonInFront()) launchHome()
+        // The "no 5 seconds after Home" exemption only comes with a fresh bind; a restart after the
+        // process was killed loses it. Off and on once (needs WRITE_SECURE_SETTINGS, see HomeRepair).
+        if (!ownRebind) HomeRepair.rebind(this, "service (re)started")
+    }
+
+    /** Is Amazon's home screen the app in front? (usage access; unknown → only right after boot) */
+    private fun amazonInFront(): Boolean {
+        val fg = try {
+            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+            val now = System.currentTimeMillis()
+            val ev = usm.queryEvents(now - 3 * 3600_000L, now)
+            val e = android.app.usage.UsageEvents.Event()
+            var last: String? = null
+            // 1 = MOVE_TO_FOREGROUND / ACTIVITY_RESUMED
+            while (ev.hasNextEvent()) { ev.getNextEvent(e); if (e.eventType == 1) last = e.packageName }
+            last
+        } catch (_: Throwable) { null }
+        Log.i(TAG, "in front: $fg")
+        return if (fg == null) SystemClock.elapsedRealtime() < 5 * 60_000L else fg == AMAZON_HOME
     }
 
     override fun onDestroy() {
@@ -92,7 +114,7 @@ class HomeWatchService : AccessibilityService() {
                 if (cls.contains("Home", ignoreCase = true)) launchHome()
             }
             // Ossi in front again ends the session (not in the first seconds: that is Ossi itself starting it)
-            pkg == packageName -> if (SystemClock.elapsedRealtime() - sessionStart > 3000) endSession()
+            pkg == packageName -> { launchAskedAt = 0; if (SystemClock.elapsedRealtime() - sessionStart > 3000) endSession() }
             // Another real app in front (YouTube, Ossi TV…): the Amazon session is over.
             isRealApp(pkg) -> endSession()
         }
@@ -177,6 +199,20 @@ class HomeWatchService : AccessibilityService() {
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
                         Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NO_ANIMATION))
         } catch (_: Throwable) { }
+        // If Ossi isn't on screen soon, Android is holding the start back (the 5-second block):
+        // the exemption was lost → repair it, so the next Home is instant again.
+        launchAskedAt = now
+        main.removeCallbacks(blockedCheck)
+        main.postDelayed(blockedCheck, 1500)
+    }
+
+    private var launchAskedAt = 0L
+    private val blockedCheck = Runnable {
+        if (launchAskedAt != 0L && lastPkg == AMAZON_HOME) {
+            Log.i(TAG, "Ossi start held back by the system -> repair")
+            HomeRepair.rebind(this, "start held back")
+        }
+        launchAskedAt = 0
     }
 
     companion object {

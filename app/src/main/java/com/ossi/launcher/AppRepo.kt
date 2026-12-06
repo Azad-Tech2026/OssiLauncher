@@ -138,12 +138,14 @@ object AppRepo {
             }
             return list
         }
-        // First start: Ossi TV + YouTube if installed.
+        // First start: the default dock.
         val apps = all(ctx)
         val defaults = mutableListOf<String>()
-        apps.firstOrNull { it.label.contains("ossi", true) || it.pkg.contains("ossi", true) }?.let { defaults += it.pkg }
+        // Ossi TV (if already installed; otherwise the dock offers to install it), YouTube,
+        // prayer times, files, cleaner and the Amazon screen. Everyone can change them later.
+        apps.firstOrNull { it.pkg == Matches.OSSI_TV }?.let { defaults += it.pkg }
         apps.firstOrNull { it.pkg.contains("youtube", true) || it.label.contains("youtube", true) }?.let { defaults += it.pkg }
-        defaults += TOOL_PRAYER
+        defaults += listOf(TOOL_PRAYER, TOOL_FILES, TOOL_CLEAN, TOOL_AMAZON)
         p.edit().putBoolean("prayerPinned", true).apply()
         savePinned(ctx, defaults)
         return defaults

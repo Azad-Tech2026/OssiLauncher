@@ -310,11 +310,15 @@ object Ui {
                 item.addView(circle, LinearLayout.LayoutParams(dp(ctx, size), dp(ctx, size)))
                 val tv = text(ctx, label, 12f, bold = true, shadow = true).apply {
                     gravity = Gravity.CENTER; maxLines = 1; visibility = View.INVISIBLE
-                    setPadding(0, dp(ctx, 8f), 0, 0)
+                    includeFontPadding = false; ellipsize = TextUtils.TruncateAt.END
                 }
-                // the name may be wider than the circle, but must not push the neighbours away
+                // the name may be wider than the circle, but must not push the neighbours away.
+                // Fixed height: Arabic names ("إضافة") are taller than Latin ones ("YouTube") and
+                // pushed their circle up — now every circle sits on the same line.
                 val extra = (dp(ctx, 140f) - dp(ctx, size)) / 2
-                if (!small) item.addView(tv, LinearLayout.LayoutParams(dp(ctx, 140f), -2).apply { marginStart = -extra; marginEnd = -extra })
+                if (!small) item.addView(tv, LinearLayout.LayoutParams(dp(ctx, 140f), dp(ctx, 26f)).apply {
+                    topMargin = dp(ctx, 8f); marginStart = -extra; marginEnd = -extra
+                })
                 item.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(ctx, if (small) 6f else 9f); marginEnd = dp(ctx, if (small) 6f else 9f) }
                 item.setOnFocusChangeListener { _, has ->
                     circle.background = bg(has)
@@ -335,11 +339,12 @@ object Ui {
                 item.addView(box, LinearLayout.LayoutParams(dp(ctx, 64f), dp(ctx, 64f)).apply { gravity = Gravity.CENTER_HORIZONTAL })
                 val tv = text(ctx, label, 12f, bold = true, shadow = true).apply {
                     gravity = Gravity.CENTER; maxLines = 1; visibility = View.INVISIBLE
-                    ellipsize = TextUtils.TruncateAt.END
+                    ellipsize = TextUtils.TruncateAt.END; includeFontPadding = false
                 }
                 // the name may be a bit wider than the icon, without pushing the neighbours away
+                // (fixed height, so Arabic and Latin names keep all icons on one line)
                 val extraG = (dp(ctx, 110f) - dp(ctx, 80f)) / 2
-                item.addView(tv, LinearLayout.LayoutParams(dp(ctx, 110f), -2).apply { topMargin = dp(ctx, 6f); marginStart = -extraG; marginEnd = -extraG })
+                item.addView(tv, LinearLayout.LayoutParams(dp(ctx, 110f), dp(ctx, 24f)).apply { topMargin = dp(ctx, 6f); marginStart = -extraG; marginEnd = -extraG })
                 item.layoutParams = LinearLayout.LayoutParams(dp(ctx, 80f), -2)
                 item.setOnFocusChangeListener { _, has ->
                     box.background = bg(has)

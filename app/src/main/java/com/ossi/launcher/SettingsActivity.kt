@@ -225,13 +225,13 @@ class SettingsActivity : Activity() {
             get = { Prefs.LANGS.indexOf(Prefs.lang).coerceAtLeast(0) },
             set = { Prefs.lang = Prefs.LANGS[it]; rebuild() })
         option("o_font", listOf("v_system", "v_light", "v_mediumf", "v_condensed", "v_serif", "v_mono", "v_tajawal", "v_almarai", "v_amiri").map(T::s),
-            key = "font", set = { Prefs.setInt("font", it); if (!Fonts.available(Prefs.font)) Ui.toast(this, T.s("font_missing")); rebuild() })
+            key = "font", def = 7, set = { Prefs.setInt("font", it); if (!Fonts.available(Prefs.font)) Ui.toast(this, T.s("font_missing")); rebuild() })
         option("o_text", sizes(), key = "textSize", def = 1, set = { Prefs.setInt("textSize", it); rebuild() })
     }
 
     private fun fillClock() {
         option("o_c24", listOf(T.s("v_24"), T.s("v_12")), key = "clock24")
-        option("o_csec", listOf(T.s("v_no"), T.s("v_yes")), key = "clockSec")
+        option("o_csec", listOf(T.s("v_no"), T.s("v_yes")), key = "clockSec", def = 1)
         option("o_cstyle", listOf("v_cs_light", "v_cs_bold", "v_cs_neon", "v_cs_grad", "v_cs_digital", "v_cs_glass", "v_cs_morph").map(T::s), key = "clockStyle")
         option("o_ccolor", listOf("v_accentc", "v_white", "v_gold", "v_silver").map(T::s), key = "clockColor",
             colorOf = { i -> intArrayOf(Ui.accent, 0xFFFFFFFF.toInt(), 0xFFFFC857.toInt(), 0xFFD7DEE8.toInt())[i] })
@@ -239,8 +239,8 @@ class SettingsActivity : Activity() {
         option("o_date", onOff(), key = "showDate")
         option("o_dsize", sizes(), key = "dateSize")
         option("o_dalign", listOf(T.s("v_da_side"), T.s("v_da_center")), key = "dateAlign")
-        option("o_dlang", listOf(T.s("v_dl_app"), T.s("v_dl_en")), key = "dateLang")
-        option("o_dfmt", listOf("v_df_names", "v_df_nums", "v_df_daynums", "v_df_year").map(T::s), key = "dateFmt")
+        option("o_dlang", listOf(T.s("v_dl_app"), T.s("v_dl_en"), T.s("v_dl_de")), key = "dateLang", def = 2)
+        option("o_dfmt", listOf("v_df_names", "v_df_nums", "v_df_daynums", "v_df_year", "v_df_short").map(T::s), key = "dateFmt", def = 4)
         option("o_dcolor", listOf("v_dc_same", "v_accentc", "v_white", "v_gold", "v_silver").map(T::s), key = "dateColor",
             colorOf = { i -> intArrayOf(Prefs.clockColor, Ui.accent, 0xFFFFFFFF.toInt(), 0xFFFFC857.toInt(), 0xFFD7DEE8.toInt())[i] })
         option("o_cpos", listOf(T.s("v_top"), T.s("v_center")), key = "clockPos")
@@ -248,7 +248,7 @@ class SettingsActivity : Activity() {
 
     private fun fillTheme() {
         option("o_accent", listOf("v_cyan", "v_gold", "v_green", "v_purple", "v_red", "v_white").map(T::s),
-            key = "accent", set = { Prefs.setInt("accent", it); rebuild() }, colorOf = { Prefs.ACCENTS[it] })
+            key = "accent", def = 3, set = { Prefs.setInt("accent", it); rebuild() }, colorOf = { Prefs.ACCENTS[it] })
         option("o_bg", listOf("v_night", "v_sunset", "v_ocean", "v_forest", "v_black").map(T::s), key = "bg")
         option("o_istyle", listOf("v_glass", "v_colored", "v_plain").map(T::s), key = "iconStyle")
         option("o_isize", sizes(), key = "iconSize", def = 1)
@@ -256,7 +256,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun fillHome() {
-        option("o_dock", listOf("v_dock_classic", "v_dock_glass", "v_dock_cards", "v_dock_circles", "v_dock_rows").map(T::s), key = "dockStyle")
+        option("o_dock", listOf("v_dock_classic", "v_dock_glass", "v_dock_cards", "v_dock_circles", "v_dock_rows").map(T::s), key = "dockStyle", def = 3)
         option("o_pcard", onOff(), key = "pCardOn")
         option("o_mcard", onOff(), key = "mCardOn")
         option("o_greet", onOff(), key = "greeting")
@@ -297,7 +297,7 @@ class SettingsActivity : Activity() {
         option("o_wunit", listOf("°C", "°F"), key = "wUnit", set = { Prefs.setInt("wUnit", it); Net.cache(this).edit().remove("wNow").apply() })
         option("o_wshow", onOff(), key = "weatherOn")
         for (i in 0..2) action("o_team${i + 1}", value = { Matches.team(i)?.name ?: T.s("v_pick") }) { pickTeam(i) }
-        option("o_mrot", listOf(5, 8, 10).map { T.f("v_sec", it) }, key = "mRotate", def = 1)
+        option("o_mrot", listOf(5, 8, 10).map { T.f("v_sec", it) }, key = "mRotate", def = 0)
         option("o_mcard", onOff(), key = "mCardOn")
     }
 

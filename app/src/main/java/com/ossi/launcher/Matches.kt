@@ -51,7 +51,7 @@ object Matches {
     fun teams(): List<Team> = (0..2).mapNotNull { team(it) }
 
     /** Seconds each team stays on the home card before the next one. */
-    val rotateSec get() = intArrayOf(5, 8, 10)[Prefs.int("mRotate", 1).coerceIn(0, 2)]
+    val rotateSec get() = intArrayOf(5, 8, 10)[Prefs.int("mRotate", 0).coerceIn(0, 2)]
 
     /**
      * First start: Kawa's favourite teams (Barcelona, Real Madrid, Amedspor) are chosen automatically.

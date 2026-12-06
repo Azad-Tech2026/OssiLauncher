@@ -65,7 +65,7 @@ class MainActivity : Activity() {
     private var downloading = false
 
     private lateinit var timeFmt: SimpleDateFormat
-    private lateinit var dateFmt: SimpleDateFormat
+    private var dateText: (Date) -> String = { "" }
 
     private val tick = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) = updateClock()
@@ -529,6 +529,7 @@ class MainActivity : Activity() {
         Adhan.launcherVisible = true
         Adhan.schedule(this)
         OssiTvInstall.afterInstall(this)   // Ossi TV just installed from the dock → pin it, drop the file
+        HomeRepair.ensureEnabled(this)     // Home service switched off (update, reset)? on again by itself
         refreshCards()
         dock.post { linkFocus() }   // cards may have been switched on/off in the settings
         AppRepo.refreshIfChanged(this)
@@ -585,23 +586,48 @@ class MainActivity : Activity() {
 
     /** Time and date formats from the settings (re-read on every resume, so changes always apply). */
     private fun makeFormats() {
-        val foreign = Prefs.int("dateLang", 0) == 1
-        val loc = if (foreign) java.util.Locale.ENGLISH else T.locale()
+        val dl = Prefs.dateLang                       // 0 like the launcher, 1 English short, 2 German
+        val foreign = dl == 1
+        val dLang = when (dl) { 1 -> "en"; 2 -> "de"; else -> Prefs.lang }
+        val loc = when {
+            foreign -> java.util.Locale.ENGLISH
+            dLang == "de" -> java.util.Locale.GERMANY
+            dLang == "en" -> java.util.Locale.UK
+            else -> T.locale()
+        }
         val sec = if (Prefs.clockSeconds) ":ss" else ""
         timeFmt = SimpleDateFormat(if (Prefs.clock24) "HH:mm$sec" else "h:mm$sec a", loc)
-        val patterns = when {
-            foreign -> listOf("EEE, MMM d", "dd/MM/yyyy", "EEE, dd/MM", "d MMM yyyy")
-            Prefs.lang == "de" -> listOf("EEEE, d. MMMM", "dd.MM.yyyy", "EEEE, dd.MM.", "d. MMMM yyyy")
-            Prefs.lang == "en" -> listOf("EEEE, d MMMM", "dd/MM/yyyy", "EEEE, dd/MM", "d MMMM yyyy")
-            else -> listOf("EEEE، d MMMM", "dd/MM/yyyy", "EEEE، dd/MM", "d MMMM yyyy")
+        val fmt = Prefs.dateFormat.coerceIn(0, 4)
+        if (fmt < 4) {
+            val patterns = when {
+                foreign -> listOf("EEE, MMM d", "dd/MM/yyyy", "EEE, dd/MM", "d MMM yyyy")
+                dLang == "de" -> listOf("EEEE, d. MMMM", "dd.MM.yyyy", "EEEE, dd.MM.", "d. MMMM yyyy")
+                dLang == "en" -> listOf("EEEE, d MMMM", "dd/MM/yyyy", "EEEE, dd/MM", "d MMMM yyyy")
+                else -> listOf("EEEE، d MMMM", "dd/MM/yyyy", "EEEE، dd/MM", "d MMMM yyyy")
+            }
+            val f = SimpleDateFormat(patterns[fmt], loc)
+            dateText = { f.format(it) }
+        } else {
+            // weekday, day, the first 3 letters of the month, year — e.g. "Samstag, 6. Dez 2026"
+            val wd = SimpleDateFormat(if (foreign) "EEE" else "EEEE", loc)
+            val mon = SimpleDateFormat("LLLL", loc)
+            val day = SimpleDateFormat("d", loc)
+            val yr = SimpleDateFormat("yyyy", loc)
+            dateText = { d ->
+                val m = mon.format(d).take(3)
+                when {
+                    dLang == "de" && !foreign -> "${wd.format(d)}, ${day.format(d)}. $m ${yr.format(d)}"
+                    dLang == "ar" && !foreign -> "${wd.format(d)}، ${day.format(d)} $m ${yr.format(d)}"
+                    else -> "${wd.format(d)}, ${day.format(d)} $m ${yr.format(d)}"
+                }
+            }
         }
-        dateFmt = SimpleDateFormat(patterns[Prefs.dateFormat.coerceIn(0, 3)], loc)
     }
 
     private fun updateClock() {
         val now = Date()
         val t = timeFmt.format(now)
-        val d = dateFmt.format(now)
+        val d = dateText(now)
         clock?.text = t; date?.text = d
         bigClock?.text = t; bigDate?.text = d
         greeting?.let {
@@ -626,7 +652,7 @@ class MainActivity : Activity() {
 
     private fun buildDock() {
         dock.removeAllViews()
-        val look = Prefs.int("dockStyle", 0).coerceIn(0, 4)
+        val look = Prefs.int("dockStyle", 3).coerceIn(0, 4)
         dock.orientation = if (look == 4) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         dock.gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
         dock.background = null
@@ -729,7 +755,7 @@ class MainActivity : Activity() {
         val avail = screenW - dp(24f)
         // exact width so nothing gets squeezed; centred; then scaled around its bottom centre
         dock.layoutParams = FrameLayout.LayoutParams(w, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply {
-            if (Prefs.int("dockStyle", 0) == 1) bottomMargin = dp(16f)   // glass bar floats a little above the edge
+            if (Prefs.int("dockStyle", 3) == 1) bottomMargin = dp(16f)   // glass bar floats a little above the edge
         }
         val k = if (w > avail) avail.toFloat() / w else 1f
         dock.pivotX = w / 2f

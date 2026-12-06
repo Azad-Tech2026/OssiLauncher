@@ -55,6 +55,7 @@ class AdbSetupActivity : Activity() {
             checks += mark to test
         }
         check("adb_s2") { homeActive() }
+        check("adb_s6") { HomeRepair.canWrite(this) }
         check("adb_s1") { Settings.canDrawOverlays(this) }
         check("adb_s4") { Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls() }
         check("adb_s5") { checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED }
@@ -85,15 +86,20 @@ class AdbSetupActivity : Activity() {
             setPadding(0, dp(6f), 0, dp(14f)); setLineSpacing(0f, 1.25f)
         })
         box.addView(Ui.text(this, T.s("adb_phone_title"), 18f, bold = true, color = Ui.accent))
+        box.addView(Ui.text(this, T.f("adb_phone_conn", ip), 14.5f, color = 0xE6FFFFFF.toInt()).apply {
+            setPadding(0, dp(6f), 0, 0); setLineSpacing(0f, 1.2f)
+        })
+        // Order matters: REQUEST_INSTALL_PACKAGES restarts the app (Android 11), so the Home service is
+        // switched on LAST. WRITE_SECURE_SETTINGS first: from then on Ossi repairs the service itself.
         val cmds = listOf(
-            "adb connect $ip:5555",
-            "adb shell appops set $packageName SYSTEM_ALERT_WINDOW allow",
-            "adb shell settings put secure enabled_accessibility_services $packageName/$packageName.HomeWatchService",
-            "adb shell settings put secure accessibility_enabled 1",
-            "adb shell appops set $packageName REQUEST_INSTALL_PACKAGES allow",
-            "adb shell pm grant $packageName android.permission.ACCESS_FINE_LOCATION",
-            "adb shell appops set $packageName MANAGE_EXTERNAL_STORAGE allow",
-            "adb shell appops set $packageName GET_USAGE_STATS allow",
+            "pm grant $packageName android.permission.WRITE_SECURE_SETTINGS",
+            "appops set $packageName REQUEST_INSTALL_PACKAGES allow",
+            "appops set $packageName SYSTEM_ALERT_WINDOW allow",
+            "appops set $packageName MANAGE_EXTERNAL_STORAGE allow",
+            "appops set $packageName GET_USAGE_STATS allow",
+            "pm grant $packageName android.permission.ACCESS_FINE_LOCATION",
+            "settings put secure enabled_accessibility_services $packageName/$packageName.HomeWatchService",
+            "settings put secure accessibility_enabled 1",
         )
         box.addView(Ui.text(this, cmds.joinToString("\n"), 12.5f, color = 0xFFD7DEE8.toInt()).apply {
             typeface = android.graphics.Typeface.MONOSPACE
@@ -110,6 +116,7 @@ class AdbSetupActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        HomeRepair.ensureEnabled(this)
         for ((mark, test) in checks) {
             val ok = try { test() } catch (_: Throwable) { false }
             mark.text = if (ok) "✓" else "✗"

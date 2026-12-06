@@ -85,21 +85,25 @@ class NetworkActivity : Activity() {
         page.addView(card, LinearLayout.LayoutParams(dp(420f), -1))
 
         // Second: details
-        info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(30f), dp(10f), dp(10f), 0) }
+        // compact rows: all ten (down to "upload") fit on the TV screen; a scroll view as a safety net
+        info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(30f), dp(4f), dp(10f), dp(4f)) }
         for (k in listOf("net_status", "net_name", "net_signal", "net_band", "net_link", "net_ip", "net_gw", "net_ping", "net_down", "net_up")) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(16f), dp(10f), dp(16f), dp(10f))
-                background = GradientDrawable().apply { cornerRadius = dp(12f).toFloat(); setColor(0x0FFFFFFF) }
+                setPadding(dp(16f), dp(7f), dp(16f), dp(7f))
+                // download & upload stand out a little: they are the test results
+                val result = k == "net_down" || k == "net_up"
+                background = GradientDrawable().apply { cornerRadius = dp(12f).toFloat(); setColor(if (result) 0x1FFFFFFF else 0x0FFFFFFF) }
             }
-            row.addView(Ui.text(this, T.s(k), 16f, color = 0xCCFFFFFF.toInt()), LinearLayout.LayoutParams(0, -2, 1f))
-            val v = Ui.text(this, "…", 16f, bold = true).apply { textDirection = View.TEXT_DIRECTION_LOCALE }
+            row.addView(Ui.text(this, T.s(k), 15f, color = 0xCCFFFFFF.toInt()).apply { includeFontPadding = false }, LinearLayout.LayoutParams(0, -2, 1f))
+            val v = Ui.text(this, "…", 15f, bold = true).apply { textDirection = View.TEXT_DIRECTION_LOCALE; includeFontPadding = false }
             row.addView(v)
             values[k] = v
-            info.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6f) })
+            info.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4f) })
         }
-        page.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        val infoScroll = android.widget.ScrollView(this).apply { isVerticalScrollBarEnabled = false; isFillViewport = true; addView(info) }
+        page.addView(infoScroll, LinearLayout.LayoutParams(0, -1, 1f))
 
         setContentView(page)
         Ui.hideSystemUi(page)

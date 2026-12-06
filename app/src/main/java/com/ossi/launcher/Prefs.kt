@@ -28,12 +28,12 @@ object Prefs {
     val rtl get() = lang == "ar"
 
     val FONTS = listOf("system", "light", "medium", "condensed", "serif", "mono", "tajawal", "almarai", "amiri")
-    val font get() = FONTS.getOrElse(int("font", 0)) { "system" }
+    val font get() = FONTS.getOrElse(int("font", 7)) { "system" }   // default: Almarai
     val textScale get() = floatArrayOf(0.9f, 1f, 1.15f)[int("textSize", 1).coerceIn(0, 2)]
 
     // ---- clock ----
     val clock24 get() = int("clock24", 0) == 0
-    val clockSeconds get() = int("clockSec", 0) == 1
+    val clockSeconds get() = int("clockSec", 1) == 1   // default: with seconds
     val clockScale get() = floatArrayOf(0.8f, 1f, 1.35f)[int("clockSize", 1).coerceIn(0, 2)]
     val showDate get() = int("showDate", 0) == 0
     val bigClock get() = int("clockPos", 0) == 1
@@ -47,8 +47,11 @@ object Prefs {
     val dateScale get() = floatArrayOf(1f, 1.35f, 1.75f)[int("dateSize", 0).coerceIn(0, 2)]
     /** true = date centred under the clock, false = aligned to the clock's side. */
     val dateCentered get() = int("dateAlign", 0) == 1
-    /** 0 weekday + month name, 1 numbers, 2 weekday + numbers, 3 day month-name year */
-    val dateFormat get() = int("dateFmt", 0)
+    /** 0 weekday + month name, 1 numbers, 2 weekday + numbers, 3 day month-name year,
+     *  4 weekday, day, first 3 letters of the month, year ("Samstag, 6. Dez 2026") = default */
+    val dateFormat get() = int("dateFmt", 4)
+    /** Date language: 0 like the launcher, 1 English short, 2 German (default) */
+    val dateLang get() = int("dateLang", 2)
     val clockColor: Int get() = when (int("clockColor", 0)) {
         1 -> 0xFFFFFFFF.toInt(); 2 -> 0xFFFFC857.toInt(); 3 -> 0xFFD7DEE8.toInt(); else -> accent
     }
@@ -62,7 +65,7 @@ object Prefs {
         0xFFFF5370.toInt(), // red
         0xFFFFFFFF.toInt(), // white
     )
-    val accent get() = ACCENTS[int("accent", 0).coerceIn(0, ACCENTS.size - 1)]
+    val accent get() = ACCENTS[int("accent", 3).coerceIn(0, ACCENTS.size - 1)]   // default: purple
 
     val BACKGROUNDS = arrayOf(
         intArrayOf(0xFF141A3A.toInt(), 0xFF3B2A5A.toInt(), 0xFF0A0D1F.toInt()), // night
