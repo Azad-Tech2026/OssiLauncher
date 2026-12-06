@@ -44,6 +44,18 @@ class AllAppsActivity : Activity() {
             clipChildren = false; clipToPadding = false
             setPadding(0, dp(14f), 0, dp(40f))
         }
+        // Ossi TV not on this Fire TV yet: first tile = install it
+        if (!OssiTvInstall.installed(this)) {
+            val cell = FrameLayout(this).apply { clipChildren = false }
+            cell.addView(Ui.tile(this, T.s("otv_install"), null, getDrawable(R.drawable.ossitv_icon),
+                onClick = { OssiTvInstall.start(this) }, onMenu = { OssiTvInstall.start(this) }))
+            cell.addView(TextView(this).apply {
+                text = "⬇"; gravity = Gravity.CENTER; setTextColor(0xFF0B1020.toInt()); textSize = 13f
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Ui.accent) }
+                elevation = dp(20f).toFloat()
+            }, FrameLayout.LayoutParams(dp(24f), dp(24f), Gravity.TOP or Gravity.END))
+            grid.addView(cell)
+        }
         for (app in AppRepo.all(this)) {
             val cell = FrameLayout(this).apply { clipChildren = false }
             val badge = TextView(this).apply {
@@ -78,5 +90,13 @@ class AllAppsActivity : Activity() {
         setContentView(page)
         Ui.hideSystemUi(page)
         grid.post { (grid.getChildAt(0) as? FrameLayout)?.getChildAt(0)?.requestFocus() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Ossi TV just got installed from here: rebuild so the install tile turns into the app
+        if (OssiTvInstall.installed(this) && getSharedPreferences("ossi", MODE_PRIVATE).getBoolean("otvReady", false)) {
+            OssiTvInstall.afterInstall(this); recreate()
+        }
     }
 }

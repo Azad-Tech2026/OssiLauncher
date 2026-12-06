@@ -528,6 +528,7 @@ class MainActivity : Activity() {
         loadWeather()
         Adhan.launcherVisible = true
         Adhan.schedule(this)
+        OssiTvInstall.afterInstall(this)   // Ossi TV just installed from the dock → pin it, drop the file
         refreshCards()
         dock.post { linkFocus() }   // cards may have been switched on/off in the settings
         AppRepo.refreshIfChanged(this)
@@ -663,6 +664,17 @@ class MainActivity : Activity() {
                 look == 4 -> row2!!.addView(item)
                 else -> dock.addView(item)
             }
+        }
+        // new Fire TV without Ossi TV: an "Install Ossi TV" card right in the dock
+        if (!OssiTvInstall.installed(this)) {
+            val otvClick = { OssiTvInstall.start(this) }
+            val otvIcon = getDrawable(R.drawable.ossitv_icon)
+            val otv = when (look) {
+                0 -> Ui.dockItem(this, T.s("otv_install"), otvIcon, onClick = otvClick)
+                4 -> Ui.dockAlt(this, 3, T.s("otv_install"), otvIcon, false, null, small = true, onClick = otvClick)
+                else -> Ui.dockAlt(this, look, T.s("otv_install"), otvIcon, false, null, onClick = otvClick)
+            }
+            if (look == 4) row2!!.addView(otv) else dock.addView(otv)
         }
         val addClick = { startActivity(Intent(this, AllAppsActivity::class.java).putExtra(AllAppsActivity.EXTRA_PICK, true)) }
         val add = when (look) {

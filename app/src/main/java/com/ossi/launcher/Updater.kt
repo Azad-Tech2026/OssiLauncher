@@ -84,7 +84,7 @@ object Updater {
     fun apkFile(ctx: Context) = File(ctx.cacheDir, "update.apk")
 
     /** Downloads the APK (following GitHub's redirects), reporting percent on the main thread; 100 = ready to install, -2 = failed. */
-    fun downloadAndInstall(act: Activity, rel: Release, progress: (Int) -> Unit) {
+    fun downloadAndInstall(act: Activity, rel: Release, file: File = apkFile(act), progress: (Int) -> Unit) {
         Thread {
             var ok = false
             try {
@@ -101,7 +101,7 @@ object Updater {
                 }
                 val conn = c ?: throw Exception("redirects")
                 val total = conn.contentLength.toLong()
-                val f = apkFile(act)
+                val f = file
                 conn.inputStream.use { inp ->
                     f.outputStream().use { out ->
                         val buf = ByteArray(64 * 1024)
@@ -126,11 +126,11 @@ object Updater {
         }.start()
     }
 
-    fun install(act: Activity) {
-        val f = apkFile(act)
+    fun install(act: Activity, name: String = "update.apk", permMsg: String = T.s("update_perm")) {
+        val f = File(act.cacheDir, name)
         if (!f.exists()) return
         if (Build.VERSION.SDK_INT >= 26 && !act.packageManager.canRequestPackageInstalls()) {
-            Toast.makeText(act, T.s("update_perm"), Toast.LENGTH_LONG).show()
+            Toast.makeText(act, permMsg, Toast.LENGTH_LONG).show()
             try {
                 act.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.packageName)))
             } catch (_: Throwable) {
@@ -139,7 +139,7 @@ object Updater {
             return
         }
         try {
-            val uri = Uri.parse("content://${act.packageName}.apk/update.apk")
+            val uri = Uri.parse("content://${act.packageName}.apk/$name")
             act.startActivity(Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/vnd.android.package-archive")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -152,17 +152,21 @@ object Updater {
 
 /** Serves only the downloaded update APK to the system installer (no AndroidX needed). */
 class ApkProvider : ContentProvider() {
+    /** only these two files are ever handed to the installer */
+    private val FILES = setOf("update.apk", OssiTvInstall.FILE)
     override fun onCreate() = true
     override fun getType(uri: Uri) = "application/vnd.android.package-archive"
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         val ctx = context ?: return null
-        if (uri.lastPathSegment != "update.apk") return null
-        return ParcelFileDescriptor.open(Updater.apkFile(ctx), ParcelFileDescriptor.MODE_READ_ONLY)
+        val name = uri.lastPathSegment ?: return null
+        if (name !in FILES) return null
+        return ParcelFileDescriptor.open(File(ctx.cacheDir, name), ParcelFileDescriptor.MODE_READ_ONLY)
     }
     override fun query(uri: Uri, p: Array<out String>?, s: String?, a: Array<out String>?, o: String?): Cursor? {
         val ctx = context ?: return null
-        val f = Updater.apkFile(ctx)
-        return android.database.MatrixCursor(arrayOf("_display_name", "_size")).apply { addRow(arrayOf<Any>("update.apk", f.length())) }
+        val name = uri.lastPathSegment?.takeIf { it in FILES } ?: return null
+        val f = File(ctx.cacheDir, name)
+        return android.database.MatrixCursor(arrayOf("_display_name", "_size")).apply { addRow(arrayOf<Any>(name, f.length())) }
     }
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun delete(uri: Uri, s: String?, a: Array<out String>?) = 0
