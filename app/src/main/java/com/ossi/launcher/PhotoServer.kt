@@ -102,6 +102,28 @@ class PhotoServer(private val ctx: Context, private val onChange: () -> Unit, pr
                 when {
                     method == "GET" && path == "/" -> send(out, 200, "text/html; charset=utf-8", page().toByteArray())
                     method == "GET" && path == "/list" -> send(out, 200, "application/json", listJson().toByteArray())
+                    // ---- launcher logo (Settings → Theme → Launcher logo) ----
+                    method == "GET" && path == "/logo" -> send(out, 200, "text/html; charset=utf-8", logoPage().toByteArray())
+                    method == "GET" && path == "/logo.png" -> {
+                        val f = LogoStore.file(ctx)
+                        if (f.isFile) sendFile(out, f, "image/png")
+                        else send(out, 200, "image/png", ctx.resources.openRawResource(R.drawable.logo).use { it.readBytes() })
+                    }
+                    method == "POST" && path == "/logo" -> {
+                        // PNG made by the phone page (512×512, transparent corners kept)
+                        if (len <= 0 || len > MAX_LOGO) { send(out, 413, "text/plain", "too big".toByteArray()); return }
+                        val tmp = File(ctx.filesDir, "logo_custom.part")
+                        if (!receive(inp, tmp, len)) { send(out, 400, "text/plain", "short".toByteArray()); return }
+                        val ok = try { android.graphics.BitmapFactory.decodeFile(tmp.absolutePath) != null } catch (_: Throwable) { false }
+                        if (!ok || !tmp.renameTo(LogoStore.file(ctx))) { tmp.delete(); send(out, 400, "text/plain", "bad".toByteArray()); return }
+                        onChange()
+                        send(out, 200, "application/json", "{\"ok\":true}".toByteArray())
+                    }
+                    method == "POST" && path == "/logo_reset" -> {
+                        LogoStore.reset(ctx)
+                        onChange()
+                        send(out, 200, "application/json", "{\"ok\":true}".toByteArray())
+                    }
                     method == "GET" && path == "/img" -> {
                         val n = Photos.safeName(query["n"])
                         val f = if (n == null) null else File(Photos.dir(ctx), n)
@@ -211,11 +233,18 @@ class PhotoServer(private val ctx: Context, private val onChange: () -> Unit, pr
         out.flush()
     }
 
-    private fun sendFile(out: OutputStream, f: File) {
-        out.write(("HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: ${f.length()}\r\n" +
+    private fun sendFile(out: OutputStream, f: File, type: String = "image/jpeg") {
+        out.write(("HTTP/1.1 200 OK\r\nContent-Type: $type\r\nContent-Length: ${f.length()}\r\n" +
                 "Cache-Control: max-age=86400\r\nConnection: close\r\n\r\n").toByteArray())
         f.inputStream().use { it.copyTo(out, 64 * 1024) }
         out.flush()
+    }
+
+    private fun logoPage(): String {
+        val t = org.json.JSONObject()
+        for (k in listOf("lg_title", "lg_pick", "lg_save", "lg_saved", "lg_reset", "lg_err", "lg_tip", "lg_round", "lg_square", "lg_whole"))
+            t.put(k, T.s(k))
+        return LOGO_PAGE.replace("__LANG__", Prefs.lang).replace("__DIR__", if (Prefs.rtl) "rtl" else "ltr").replace("__T__", t.toString())
     }
 
     private fun page(): String = PAGE
@@ -226,6 +255,76 @@ class PhotoServer(private val ctx: Context, private val onChange: () -> Unit, pr
     companion object {
         const val PORT = 8765
         private const val MAX_UPLOAD = 20 * 1024 * 1024
+        private const val MAX_LOGO = 5 * 1024 * 1024
+
+        /** Phone page for the launcher logo: pick a picture, choose whole / round / square, send it as PNG. */
+        private val LOGO_PAGE = """
+<!doctype html><html lang="__LANG__" dir="__DIR__"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Ossi Launcher</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#070b1a;color:#fff;min-height:100vh}
+header{padding:20px 16px;background:linear-gradient(135deg,#00e5ff33,#ff2bd633)}
+h1{margin:0;font-size:21px}header p{margin:6px 0 0;opacity:.8;font-size:14px}
+.box{padding:16px;max-width:520px;margin:0 auto}
+.stage{display:flex;gap:14px;align-items:center;justify-content:center;margin:8px 0 18px}
+.plate{width:136px;height:136px;border-radius:50%;background:#ffffff12;border:1px solid #ffffff26;display:flex;align-items:center;justify-content:center}
+.plate img,.plate canvas{width:112px;height:112px;object-fit:contain}
+.arrow{font-size:26px;opacity:.6}
+.seg{display:flex;background:#ffffff10;border-radius:16px;padding:4px;margin:0 0 14px}
+.seg button{flex:1;border:0;background:transparent;color:#fff;padding:11px;border-radius:12px;font-weight:700;font-size:15px;font-family:inherit}
+.seg button.on{background:#b388ff33;box-shadow:inset 0 0 0 2px #b388ff}
+.btn{display:block;width:100%;text-align:center;padding:16px;border:0;border-radius:999px;font-size:17px;font-weight:800;font-family:inherit;margin:10px 0;color:#0b1020;background:linear-gradient(135deg,#e0ccff,#b388ff);box-shadow:0 10px 26px #b388ff55}
+.btn.ghost{background:#ffffff10;color:#fff;box-shadow:none;border:1px solid #ffffff33}
+.btn:disabled{opacity:.45}
+.msg{text-align:center;font-weight:700;min-height:24px;margin-top:8px}
+input[type=file]{display:none}
+</style></head><body>
+<header><h1 id="t"></h1><p id="tip"></p></header>
+<div class="box">
+<div class="stage"><div class="plate"><img id="cur" alt=""></div><div class="arrow" id="ar">&rarr;</div><div class="plate"><canvas id="cv" width="512" height="512"></canvas></div></div>
+<div class="seg"><button data-m="whole"></button><button data-m="round"></button><button data-m="square"></button></div>
+<label class="btn ghost" for="f" id="pick"></label><input id="f" type="file" accept="image/*">
+<button class="btn" id="save" disabled></button>
+<button class="btn ghost" id="reset"></button>
+<div class="msg" id="msg"></div>
+</div>
+<script>
+var T=__T__;
+function g(id){return document.getElementById(id);}
+g('t').textContent=T.lg_title;g('tip').textContent=T.lg_tip;g('pick').textContent=T.lg_pick;
+g('save').textContent=T.lg_save;g('reset').textContent=T.lg_reset;
+if(document.documentElement.dir==='rtl')g('ar').innerHTML='&larr;';
+var names={whole:T.lg_whole,round:T.lg_round,square:T.lg_square},mode='whole',img=null;
+var segs=document.querySelectorAll('.seg button');
+function mark(){for(var i=0;i<segs.length;i++)segs[i].className=segs[i].getAttribute('data-m')===mode?'on':'';}
+for(var i=0;i<segs.length;i++){segs[i].textContent=names[segs[i].getAttribute('data-m')];segs[i].onclick=function(){mode=this.getAttribute('data-m');mark();draw();};}
+mark();
+function loadCur(){g('cur').src='/logo.png?t='+Date.now();}
+loadCur();
+var cv=g('cv'),cx=cv.getContext('2d');
+function draw(){
+ cx.clearRect(0,0,512,512);if(!img)return;
+ var w=img.naturalWidth,h=img.naturalHeight,s,dw,dh;cx.save();
+ if(mode==='whole'){s=Math.min(512/w,512/h);}
+ else{cx.beginPath();
+  if(mode==='round')cx.arc(256,256,256,0,Math.PI*2);
+  else{var r=92;cx.moveTo(r,0);cx.arcTo(512,0,512,512,r);cx.arcTo(512,512,0,512,r);cx.arcTo(0,512,0,0,r);cx.arcTo(0,0,512,0,r);cx.closePath();}
+  cx.clip();s=Math.max(512/w,512/h);}
+ dw=w*s;dh=h*s;cx.drawImage(img,(512-dw)/2,(512-dh)/2,dw,dh);cx.restore();
+}
+function say(ok,t){var m=g('msg');m.style.color=ok?'#3ddc84':'#ff5370';m.textContent=t;}
+g('f').onchange=function(e){var file=e.target.files[0];if(!file)return;var im=new Image();
+ im.onload=function(){img=im;draw();g('save').disabled=false;g('msg').textContent='';};
+ im.onerror=function(){say(false,T.lg_err);};im.src=URL.createObjectURL(file);};
+g('save').onclick=function(){if(!img)return;g('save').disabled=true;
+ cv.toBlob(function(b){fetch('/logo',{method:'POST',body:b}).then(function(r){if(!r.ok)throw 0;say(true,T.lg_saved);loadCur();})
+ .catch(function(){say(false,T.lg_err);}).then(function(){g('save').disabled=false;});},'image/png');};
+g('reset').onclick=function(){fetch('/logo_reset',{method:'POST'}).then(function(r){if(!r.ok)throw 0;say(true,T.lg_saved);loadCur();})
+ .catch(function(){say(false,T.lg_err);});};
+</script></body></html>
+"""
 
         private val PAGE = """
 <!doctype html><html lang="__LANG__" dir="__DIR__"><head><meta charset="utf-8">

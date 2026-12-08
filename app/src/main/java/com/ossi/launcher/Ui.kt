@@ -403,6 +403,24 @@ object Ui {
     }
 
     fun toast(a: Context, s: String) = android.widget.Toast.makeText(a, s, android.widget.Toast.LENGTH_SHORT).show()
+
+    private var logoCache: Pair<Long, Drawable.ConstantState>? = null
+
+    /** The launcher logo: the one uploaded from the phone (Settings → Theme → Launcher logo), else the original. */
+    fun logo(ctx: Context): Drawable {
+        val f = LogoStore.file(ctx)
+        if (f.isFile) {
+            val stamp = f.lastModified()
+            logoCache?.let { (at, cs) -> if (at == stamp) return cs.newDrawable(ctx.resources) }
+            val bmp = try { android.graphics.BitmapFactory.decodeFile(f.absolutePath) } catch (_: Throwable) { null }
+            if (bmp != null) {
+                val d = android.graphics.drawable.BitmapDrawable(ctx.resources, bmp)
+                d.constantState?.let { logoCache = stamp to it }
+                return d
+            }
+        }
+        return ctx.getDrawable(R.drawable.logo)!!
+    }
 }
 
 /** App-styled pick list (dark card, big rows, remote friendly). OK picks and closes, Back cancels. */

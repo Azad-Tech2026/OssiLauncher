@@ -77,10 +77,14 @@ object Prefs {
     val background get() = BACKGROUNDS[int("bg", 0).coerceIn(0, BACKGROUNDS.size - 1)]
 
     val iconStyle get() = int("iconStyle", 0) // 0 glass, 1 coloured, 2 plain
-    val iconScale get() = floatArrayOf(0.85f, 1f, 1.2f)[int("iconSize", 1).coerceIn(0, 2)]
+    /** Size of the dock (icons and the whole bar): small, medium, large, extra large. */
+    val iconScale get() = floatArrayOf(0.85f, 1f, 1.2f, 1.4f)[int("iconSize", 1).coerceIn(0, 3)]
     val showLabels get() = int("labels", 0) == 0
 
     // ---- home ----
+    /** Screensaver after this many seconds without a button (0 = off). */
+    val SAVER = intArrayOf(0, 5, 10, 20, 30, 40, 50, 60)
+    val saverSec get() = SAVER[int("saver", 4).coerceIn(0, SAVER.size - 1)]   // default: 30 s
     val showGreeting get() = int("greeting", 0) == 0
     val showHeroButton get() = int("heroBtn", 0) == 0
     var userName: String

@@ -173,7 +173,7 @@ class PrayerActivity : Activity() {
         btns.addView(roundButton(R.drawable.ic_back) { finish() })
         root.addView(btns, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.LEFT).apply { setMargins(dp(26f), dp(18f), 0, 0) })
         // the launcher's logo at the top right, as on the home screen
-        root.addView(ImageView(this).apply { setImageResource(R.drawable.logo); scaleType = ImageView.ScaleType.FIT_CENTER },
+        root.addView(ImageView(this).apply { setImageDrawable(Ui.logo(this@PrayerActivity)); scaleType = ImageView.ScaleType.FIT_CENTER },
             FrameLayout.LayoutParams(dp(60f), dp(60f), Gravity.TOP or Gravity.RIGHT).apply { setMargins(0, dp(12f), dp(26f), 0) })
 
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }

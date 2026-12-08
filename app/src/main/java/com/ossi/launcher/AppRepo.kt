@@ -114,13 +114,19 @@ object AppRepo {
         }
     }
 
+    /** The device's own settings: Fire TV, Xiaomi / Android TV, Google TV or any Android. */
     fun openSystemSettings(ctx: Context) {
         HomeWatchService.allowAmazon()
-        try {
-            ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: Throwable) {
-            Toast.makeText(ctx, T.s("settings_cant"), Toast.LENGTH_SHORT).show()
+        val pm = ctx.packageManager
+        val tries = mutableListOf(Intent(Settings.ACTION_SETTINGS))
+        for (p in listOf("com.amazon.tv.settings.v2", "com.android.tv.settings", "com.xiaomi.mitv.settings",
+                "com.google.android.tv.settings", "com.android.settings")) {
+            try { (pm.getLeanbackLaunchIntentForPackage(p) ?: pm.getLaunchIntentForPackage(p))?.let { tries += it } } catch (_: Throwable) { }
         }
+        for (i in tries) {
+            try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return } catch (_: Throwable) { }
+        }
+        Toast.makeText(ctx, T.s("settings_cant"), Toast.LENGTH_SHORT).show()
     }
 
     // ---------- pinned apps on the home row ----------

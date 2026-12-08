@@ -62,14 +62,14 @@ class HomeWatchService : AccessibilityService() {
         endSession()
         // Service starts (boot, or restarted in the background): Ossi on screen if Amazon's home is in
         // front — but never pull the user out of an app they are watching.
-        if (amazonInFront()) launchHome()
+        if (stockHomeInFront()) launchHome()
         // The "no 5 seconds after Home" exemption only comes with a fresh bind; a restart after the
         // process was killed loses it. Off and on once (needs WRITE_SECURE_SETTINGS, see HomeRepair).
         if (!ownRebind) HomeRepair.rebind(this, "service (re)started")
     }
 
-    /** Is Amazon's home screen the app in front? (usage access; unknown → only right after boot) */
-    private fun amazonInFront(): Boolean {
+    /** Is the TV's own home screen (Amazon, Google TV, PatchWall…) in front? (usage access; unknown → only right after boot) */
+    private fun stockHomeInFront(): Boolean {
         val fg = try {
             val usm = getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
             val now = System.currentTimeMillis()
@@ -81,7 +81,7 @@ class HomeWatchService : AccessibilityService() {
             last
         } catch (_: Throwable) { null }
         Log.i(TAG, "in front: $fg")
-        return if (fg == null) SystemClock.elapsedRealtime() < 5 * 60_000L else fg == AMAZON_HOME
+        return if (fg == null) SystemClock.elapsedRealtime() < 5 * 60_000L else isStockHome(fg)
     }
 
     override fun onDestroy() {
@@ -113,6 +113,8 @@ class HomeWatchService : AccessibilityService() {
                 }
                 if (cls.contains("Home", ignoreCase = true)) launchHome()
             }
+            // Google TV / Android TV / Xiaomi PatchWall home screen → Ossi (their settings panels stay usable)
+            pkg in OTHER_HOMES -> if (!inSession() && (cls.contains("Home", true) || cls.contains("Main", true) || cls.contains("Launcher", true))) launchHome()
             // Ossi in front again ends the session (not in the first seconds: that is Ossi itself starting it)
             pkg == packageName -> { launchAskedAt = 0; if (SystemClock.elapsedRealtime() - sessionStart > 3000) endSession() }
             // Another real app in front (YouTube, Ossi TV…): the Amazon session is over.
@@ -170,7 +172,9 @@ class HomeWatchService : AccessibilityService() {
     private var homeDown = 0L
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) { Log.i(TAG, "key ${event.keyCode}"); lastKeyAt = SystemClock.elapsedRealtime() }
-        if (event.keyCode != KeyEvent.KEYCODE_HOME) return false
+        // Xiaomi remotes send "all apps" for their Home button (not on Fire TV, where it is a real apps key)
+        val isHome = event.keyCode == KeyEvent.KEYCODE_HOME || (!isFireTv && event.keyCode == KeyEvent.KEYCODE_ALL_APPS)
+        if (!isHome) return false
         when (event.action) {
             KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) homeDown = SystemClock.elapsedRealtime()
             KeyEvent.ACTION_UP -> {
@@ -181,12 +185,7 @@ class HomeWatchService : AccessibilityService() {
         return true
     }
 
-    private fun openSettings() {
-        allowAmazon()
-        try {
-            startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: Throwable) { }
-    }
+    private fun openSettings() = AppRepo.openSystemSettings(this)
 
     override fun onInterrupt() {}
 
@@ -208,7 +207,7 @@ class HomeWatchService : AccessibilityService() {
 
     private var launchAskedAt = 0L
     private val blockedCheck = Runnable {
-        if (launchAskedAt != 0L && lastPkg == AMAZON_HOME) {
+        if (launchAskedAt != 0L && isStockHome(lastPkg)) {
             Log.i(TAG, "Ossi start held back by the system -> repair")
             HomeRepair.rebind(this, "start held back")
         }
@@ -217,6 +216,13 @@ class HomeWatchService : AccessibilityService() {
 
     companion object {
         const val AMAZON_HOME = "com.amazon.tv.launcher"
+        /** Home screens of other TVs: Google TV, Android TV, Xiaomi PatchWall. */
+        val OTHER_HOMES = setOf(
+            "com.google.android.apps.tv.launcherx", "com.google.android.tvlauncher", "com.google.android.leanbacklauncher",
+            "com.mitv.tvhome", "com.mitv.tvhome.atv", "com.mitv.tvhome.michannel", "com.xiaomi.mitv.tvhome",
+        )
+        fun isStockHome(pkg: String?) = pkg != null && (pkg == AMAZON_HOME || pkg in OTHER_HOMES)
+        private val isFireTv = android.os.Build.MANUFACTURER.equals("Amazon", ignoreCase = true)
         const val TAG = "OssiHome"
         /** Name of Amazon's home tab in the Fire TV languages. */
         val HOME_TAB = listOf("Startseite", "Home", "الرئيسية", "Ana Sayfa", "Accueil", "Inicio", "Главная")

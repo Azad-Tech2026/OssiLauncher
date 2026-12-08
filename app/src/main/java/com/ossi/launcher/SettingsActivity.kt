@@ -117,7 +117,7 @@ class SettingsActivity : Activity() {
         if (prayerMode) {
             // logo + gold title, like the prayer screen
             val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6f), 0, dp(6f), dp(16f)) }
-            head.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(dp(44f), dp(44f)).apply { marginEnd = dp(10f) })
+            head.addView(ImageView(this).apply { setImageDrawable(Ui.logo(this@SettingsActivity)) }, LinearLayout.LayoutParams(dp(44f), dp(44f)).apply { marginEnd = dp(10f) })
             head.addView(Ui.text(this, T.s("prayer_settings"), 22f, bold = true, color = 0xFFF2C94C.toInt()))
             col.addView(head)
             col.addView(View(this).apply { setBackgroundColor(0x40F2C94C) }, LinearLayout.LayoutParams(-1, dp(1f)).apply { bottomMargin = dp(12f) })
@@ -205,8 +205,21 @@ class SettingsActivity : Activity() {
         rowsBox.removeAllViews()
         panelTitle.text = T.s(tabs[i].titleKey)
         tabs[i].fill()
+        lockRows()
         scroll.scrollTo(0, 0)
         if (::tabViews.isInitialized) styleTabs()
+    }
+
+    /**
+     * ▲ on the first option and ▼ on the last one stay where they are, so the focus never
+     * jumps out of the section (to the tabs) by itself; ◀/▶ towards the tabs still goes back.
+     */
+    private fun lockRows() {
+        val vs = rows.map { it.view }
+        if (vs.isEmpty()) return
+        for (v in vs) if (v.id == View.NO_ID) v.id = View.generateViewId()
+        vs.first().nextFocusUpId = vs.first().id
+        vs.last().nextFocusDownId = vs.last().id
     }
 
     /** Rebuild everything (language/font/colour changed), keeping tab and row. */
@@ -251,12 +264,22 @@ class SettingsActivity : Activity() {
             key = "accent", def = 3, set = { Prefs.setInt("accent", it); rebuild() }, colorOf = { Prefs.ACCENTS[it] })
         option("o_bg", listOf("v_night", "v_sunset", "v_ocean", "v_forest", "v_black").map(T::s), key = "bg")
         option("o_istyle", listOf("v_glass", "v_colored", "v_plain").map(T::s), key = "iconStyle")
-        option("o_isize", sizes(), key = "iconSize", def = 1)
         option("o_labels", onOff(), key = "labels")
+        // own logo from the phone (QR), like "My photos"
+        action("o_logo", value = { if (LogoStore.hasCustom(this)) T.s("v_logo_own") else T.s("v_logo_def") }) {
+            startActivity(Intent(this, LogoActivity::class.java))
+        }
     }
 
     private fun fillHome() {
         option("o_dock", listOf("v_dock_classic", "v_dock_glass", "v_dock_cards", "v_dock_circles", "v_dock_rows").map(T::s), key = "dockStyle", def = 3)
+        // size of the icons and the whole dock (works for every dock look)
+        option("o_isize", sizes() + T.s("v_xlarge"), key = "iconSize", def = 1)
+        // screensaver: photos + clock/date/weather only, after 5 s … 1 min without a button
+        option("o_saver", Prefs.SAVER.map { s ->
+                when (s) { 0 -> T.s("v_saver_off"); 60 -> T.f("v_min", 1); in 3..10 -> T.f("v_secs", s); else -> T.f("v_sec", s) }
+            },
+            key = "saver", def = 4)
         option("o_pcard", onOff(), key = "pCardOn")
         option("o_mcard", onOff(), key = "mCardOn")
         option("o_greet", onOff(), key = "greeting")
@@ -281,7 +304,11 @@ class SettingsActivity : Activity() {
         action("adb_row", value = { T.s("v_open") }) { setup() }
         action("o_home", value = { if (homeActive()) T.s("v_active") else T.s("v_inactive") }) { setup() }
         action("o_boot", value = { if (Settings.canDrawOverlays(this)) T.s("v_active") else T.s("v_inactive") }) { setup() }
-        action("o_sys", value = { T.s("v_open") }) { open(Settings.ACTION_SETTINGS) }
+        // original settings of the device: Fire TV, Xiaomi / Android TV, any Android
+        action("o_sys", value = { T.s("v_open") }) { AppRepo.openSystemSettings(this) }
+        action("o_tvsetup", value = { if (TvSetupActivity.isDefaultHome(this)) T.s("v_active") else T.s("v_open") }) {
+            startActivity(Intent(this, TvSetupActivity::class.java))
+        }
         action("o_upd", value = { T.s("v_check") }) {
             Updater.check(this, force = true) { rel ->
                 if (rel == null) Ui.toast(this, T.s("update_none")) else finish()   // home shows the update button
@@ -442,9 +469,4 @@ class SettingsActivity : Activity() {
             ?.contains(packageName) == true
     } catch (_: Throwable) { false }
 
-    private fun open(action: String) {
-        HomeWatchService.allowAmazon()
-        try { startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        catch (_: Throwable) { Ui.toast(this, T.s("settings_cant")) }
-    }
 }

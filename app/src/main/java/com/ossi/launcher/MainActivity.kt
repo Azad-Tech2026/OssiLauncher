@@ -13,7 +13,9 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -64,6 +66,26 @@ class MainActivity : Activity() {
     private var pendingUpdate: Updater.Release? = null
     private var downloading = false
 
+    // ---- screensaver: after a while without buttons only the photos + clock/date/weather stay ----
+    private var lastInput = 0L
+    private var saverOn = false
+    private var swallowUp = -1
+    private var heroView: View? = null
+    private var taglineView: View? = null
+    private var dockHost: View? = null
+    private var logoView: ImageView? = null
+    private val shades = ArrayList<View>()
+    private val saverCheck = object : Runnable {
+        override fun run() {
+            val now = SystemClock.elapsedRealtime()
+            // a dialog/menu is open, an app is being moved or an update downloads: that's "in use"
+            if (!hasWindowFocus() || moving != null || downloading) lastInput = now
+            val sec = Prefs.saverSec
+            if (sec > 0 && !saverOn && now - lastInput >= sec * 1000L) enterSaver()
+            main.postDelayed(this, 1000)
+        }
+    }
+
     private lateinit var timeFmt: SimpleDateFormat
     private var dateText: (Date) -> String = { "" }
 
@@ -89,6 +111,9 @@ class MainActivity : Activity() {
 
     private fun dp(v: Float) = Ui.dp(this, v)
     private val ROW = "dock-row"
+    /** ⏪ ⏩ (and previous / next): flip the photos, also while the screensaver shows. */
+    private val FLIP_KEYS = setOf(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_NEXT,
+        KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
     private val MEDIA_KEYS = setOf(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_REWIND,
         KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE)
 
@@ -108,7 +133,7 @@ class MainActivity : Activity() {
         addShading()
 
         root.addView(buildTopBar(), FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
-        root.addView(buildHero(), FrameLayout.LayoutParams(dp(520f), -2, Gravity.TOP or Gravity.START).apply {
+        root.addView(buildHero().also { heroView = it }, FrameLayout.LayoutParams(dp(520f), -2, Gravity.TOP or Gravity.START).apply {
             topMargin = dp(if (Prefs.bigClock) 86f else 106f); marginStart = dp(46f)
         })
 
@@ -130,6 +155,7 @@ class MainActivity : Activity() {
         }
         scroller.addView(dock, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM))
         root.addView(scroller, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { bottomMargin = dp(8f) })
+        dockHost = scroller
 
         setContentView(root)
         Ui.hideSystemUi(root)
@@ -152,10 +178,10 @@ class MainActivity : Activity() {
         val side = if (Prefs.rtl) GradientDrawable.Orientation.RIGHT_LEFT else GradientDrawable.Orientation.LEFT_RIGHT
         root.addView(View(this).apply {
             background = GradientDrawable(side, intArrayOf(c, 0x00000000, 0x00000000))
-        }, FrameLayout.LayoutParams(-1, -1))
+        }.also { shades += it }, FrameLayout.LayoutParams(-1, -1))
         root.addView(View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(c, 0x00000000))
-        }, FrameLayout.LayoutParams(-1, dp(220f), Gravity.BOTTOM))
+        }.also { shades += it }, FrameLayout.LayoutParams(-1, dp(220f), Gravity.BOTTOM))
     }
 
     private fun buildTopBar(): LinearLayout {
@@ -175,9 +201,10 @@ class MainActivity : Activity() {
             setPadding(dp(4f), dp(6f), dp(4f), dp(6f))
         }
         val logo = ImageView(this).apply {
-            setImageResource(R.drawable.logo)
+            setImageDrawable(Ui.logo(this@MainActivity))   // own logo from the phone, or the original
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
+        logoView = logo
         // Round logo with a transparent background (no square around it).
         chips.addView(logo, LinearLayout.LayoutParams(dp(60f), dp(60f)).apply { marginEnd = dp(14f) })
         // Order: Settings, update status, Photos, My apps, Wi-Fi
@@ -507,7 +534,7 @@ class MainActivity : Activity() {
         if (Prefs.showGreeting) {
             greeting = Ui.text(this, "", if (Prefs.bigClock) 26f else 44f, bold = true)
             hero.addView(greeting, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = dp(8f) })
-            if (!Prefs.bigClock) hero.addView(Ui.text(this, T.s("tagline"), 16f, color = 0xF0FFFFFF.toInt()))
+            if (!Prefs.bigClock) hero.addView(Ui.text(this, T.s("tagline"), 16f, color = 0xF0FFFFFF.toInt()).also { taglineView = it })
         }
         return hero
     }
@@ -539,10 +566,16 @@ class MainActivity : Activity() {
         main.post(updatePoll)
         // Photo upload page stays reachable from the phone while the home screen is shown.
         PhotoHost.acquire(this, photoListener)
+        logoView?.setImageDrawable(Ui.logo(this))   // the logo may have been changed from the phone
+        lastInput = SystemClock.elapsedRealtime()
+        main.removeCallbacks(saverCheck)
+        main.postDelayed(saverCheck, 1000)
+        // once after an update: what's new in this version
+        root.post { WhatsNew.maybeShow(this) }
     }
 
     private val photoListener = object : PhotoHost.Listener {
-        override fun onPhotosChanged() { startSlideshow() }
+        override fun onPhotosChanged() { startSlideshow(); logoView?.setImageDrawable(Ui.logo(this@MainActivity)) }
     }
 
     override fun onPause() {
@@ -553,12 +586,15 @@ class MainActivity : Activity() {
         main.removeCallbacks(updatePoll)
         main.removeCallbacks(cardTick)
         main.removeCallbacks(nextGame)
+        main.removeCallbacks(saverCheck)
+        exitSaver(animate = false)
         Adhan.launcherVisible = false
         PhotoHost.release(photoListener)
         rememberFocus()
     }
 
     override fun onDestroy() {
+        WhatsNew.close()
         try { unregisterReceiver(pkgChanged) } catch (_: Throwable) {}
         io.shutdownNow()
         super.onDestroy()
@@ -570,6 +606,8 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        exitSaver(animate = true)   // Home pressed while the screensaver shows: icons back
+        lastInput = SystemClock.elapsedRealtime()
         if (intent?.hasCategory(Intent.CATEGORY_HOME) == true) { lastFocus = 0; restoreFocus() }
     }
 
@@ -757,8 +795,12 @@ class MainActivity : Activity() {
         dock.layoutParams = FrameLayout.LayoutParams(w, -2, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply {
             if (Prefs.int("dockStyle", 3) == 1) bottomMargin = dp(16f)   // glass bar floats a little above the edge
         }
-        val k = if (w > avail) avail.toFloat() / w else 1f
+        // size from the settings (classic look sizes its icons itself; the two-row look stays clear of the
+        // cards above it); never wider than the screen
+        val want = when (Prefs.int("dockStyle", 3)) { 0 -> 1f; 4 -> minOf(Prefs.iconScale, 1.2f); else -> Prefs.iconScale }
+        val k = minOf(want, avail.toFloat() / w)
         dock.pivotX = w / 2f
+        dock.pivotY = dock.measuredHeight.toFloat()   // grows/shrinks from its bottom edge right away
         dock.post { dock.pivotY = dock.height.toFloat() }
         dock.scaleX = k; dock.scaleY = k
     }
@@ -793,12 +835,57 @@ class MainActivity : Activity() {
         markMoving()
     }
 
+    /** Everything except the photos and the clock/date/weather. */
+    private fun saverViews(): List<View> {
+        val v = ArrayList<View>()
+        topChips?.let { v += it }
+        if (::cardsBox.isInitialized) v += cardsBox
+        dockHost?.let { v += it }
+        if (::counter.isInitialized) v += counter
+        v += shades
+        // the big clock lives in the hero: then only the greeting goes away
+        if (Prefs.bigClock) { greeting?.let { v += it }; taglineView?.let { v += it } } else heroView?.let { v += it }
+        return v
+    }
+
+    private fun enterSaver() {
+        if (saverOn) return
+        saverOn = true
+        Log.i("OssiHome", "screensaver on")
+        for (v in saverViews()) v.animate().alpha(0f).setDuration(700).start()
+    }
+
+    private fun exitSaver(animate: Boolean) {
+        if (!saverOn) return
+        saverOn = false
+        lastInput = SystemClock.elapsedRealtime()
+        for (v in saverViews()) { v.animate().cancel(); if (animate) v.animate().alpha(1f).setDuration(220).start() else v.alpha = 1f }
+    }
+
     private fun endMove() {
         moving = null
         markMoving()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Volume keys always do their job (and, like every key, end the screensaver).
+        val volume = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN ||
+            event.keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
+        if (saverOn) {
+            // ⏪ ⏩ flip the photos and the screensaver stays
+            if (event.keyCode in FLIP_KEYS && photos.size > 1) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) photoKey(event.keyCode)
+                return true
+            }
+            // any other button only brings the icons back (the button itself does nothing else)
+            if (event.action == KeyEvent.ACTION_DOWN) { if (!volume) swallowUp = event.keyCode; exitSaver(animate = true) }
+            if (!volume) return true
+        }
+        if (swallowUp != -1 && event.keyCode == swallowUp) {
+            if (event.action == KeyEvent.ACTION_UP) swallowUp = -1
+            return true
+        }
+        lastInput = SystemClock.elapsedRealtime()
         if (moving == null) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && photoKey(event.keyCode)) return true
             if (event.keyCode in MEDIA_KEYS) return true   // the key's release
