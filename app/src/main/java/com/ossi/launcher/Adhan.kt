@@ -116,6 +116,7 @@ class AdhanService : Service() {
 
     private fun play(idx: Int, preview: Boolean) {
         release()
+        Radio.pauseForAdhan()   // the radio stops for the adhan and stays stopped until ⏯
         val am = getSystemService(AUDIO_SERVICE) as AudioManager
         val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()

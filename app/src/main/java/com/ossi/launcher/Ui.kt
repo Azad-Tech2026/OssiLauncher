@@ -427,7 +427,7 @@ object Ui {
 object Chooser {
     fun show(
         act: android.app.Activity, title: String, labels: List<String>, current: Int = -1,
-        colorOf: ((Int) -> Int)? = null, icons: List<String>? = null, onPick: (Int) -> Unit,
+        colorOf: ((Int) -> Int)? = null, icons: List<String>? = null, note: String? = null, onPick: (Int) -> Unit,
     ) {
         val d = android.app.Dialog(act)
         d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
@@ -477,6 +477,10 @@ object Chooser {
         }
         val scroll = android.widget.ScrollView(act).apply { isVerticalScrollBarEnabled = false; addView(list) }
         card.addView(scroll, LinearLayout.LayoutParams(-1, -2))
+        // a short note under the choices (e.g. the Fire TV sleep)
+        if (!note.isNullOrBlank()) card.addView(Ui.text(act, note, 13f, color = 0xFFFFD23F.toInt()).apply {
+            setPadding(dp(8f), dp(10f), dp(8f), 0); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        })
         d.setContentView(card)
         d.window?.apply {
             setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))

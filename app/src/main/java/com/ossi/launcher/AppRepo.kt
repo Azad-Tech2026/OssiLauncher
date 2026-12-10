@@ -65,6 +65,7 @@ object AppRepo {
     const val TOOL_CLEAN = "tool.clean"
     const val TOOL_PRAYER = "tool.prayer"
     const val TOOL_AMAZON = "tool.amazon"
+    const val TOOL_RADIO = "tool.radio"
 
     private fun tools(ctx: Context): List<AppEntry> {
         fun icon(res: Int) = ctx.getDrawable(res)?.mutate()?.apply { setTint(Prefs.accent) }
@@ -72,6 +73,7 @@ object AppRepo {
             AppEntry(TOOL_FILES, T.s("tool_files"), null, icon(R.drawable.ic_folder)),
             AppEntry(TOOL_CLEAN, T.s("tool_clean"), null, icon(R.drawable.ic_clean)),
             AppEntry(TOOL_PRAYER, T.s("tool_prayer"), null, ctx.getDrawable(R.drawable.ic_prayer)),
+            AppEntry(TOOL_RADIO, T.s("tool_radio"), null, ctx.getDrawable(R.drawable.radio_logo)),
             AppEntry(TOOL_AMAZON, T.s("tool_amazon"), null, icon(R.drawable.ic_home)),
         )
     }
@@ -79,7 +81,7 @@ object AppRepo {
     private fun launchTool(ctx: Context, pkg: String): Boolean {
         val cls = when (pkg) {
             TOOL_FILES -> FilesActivity::class.java; TOOL_CLEAN -> CleanerActivity::class.java
-            TOOL_PRAYER -> PrayerActivity::class.java; else -> return false
+            TOOL_PRAYER -> PrayerActivity::class.java; TOOL_RADIO -> RadioActivity::class.java; else -> return false
         }
         ctx.startActivity(Intent(ctx, cls).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         return true
@@ -142,6 +144,15 @@ object AppRepo {
                 p.edit().putBoolean("prayerPinned", true).apply()
                 savePinned(ctx, list)
             }
+            // Once, after the update that brought the radio: the radio right after the prayer times.
+            if (!p.getBoolean("radioPinned", false)) {
+                if (TOOL_RADIO !in list) {
+                    val at = list.indexOf(TOOL_PRAYER)
+                    list.add(if (at >= 0) at + 1 else minOf(3, list.size), TOOL_RADIO)
+                }
+                p.edit().putBoolean("radioPinned", true).apply()
+                savePinned(ctx, list)
+            }
             return list
         }
         // First start: the default dock.
@@ -151,8 +162,8 @@ object AppRepo {
         // prayer times, files, cleaner and the Amazon screen. Everyone can change them later.
         apps.firstOrNull { it.pkg == Matches.OSSI_TV }?.let { defaults += it.pkg }
         apps.firstOrNull { it.pkg.contains("youtube", true) || it.label.contains("youtube", true) }?.let { defaults += it.pkg }
-        defaults += listOf(TOOL_PRAYER, TOOL_FILES, TOOL_CLEAN, TOOL_AMAZON)
-        p.edit().putBoolean("prayerPinned", true).apply()
+        defaults += listOf(TOOL_PRAYER, TOOL_RADIO, TOOL_FILES, TOOL_CLEAN, TOOL_AMAZON)
+        p.edit().putBoolean("prayerPinned", true).putBoolean("radioPinned", true).apply()
         savePinned(ctx, defaults)
         return defaults
     }

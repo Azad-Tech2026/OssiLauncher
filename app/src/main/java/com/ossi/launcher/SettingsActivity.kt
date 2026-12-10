@@ -40,6 +40,11 @@ class SettingsActivity : Activity() {
 
     /** Opened from the prayer screen: only the prayer settings, in gold. */
     private val prayerMode by lazy { intent.getStringExtra(EXTRA_MODE) == MODE_PRAYER }
+    /** Opened from the radio section: only the radio settings, in cyan (same look as the prayer settings). */
+    private val radioMode by lazy { intent.getStringExtra(EXTRA_MODE) == MODE_RADIO }
+    private val sectionMode get() = prayerMode || radioMode
+    private val sectionAccent: Int? get() = if (prayerMode) Gold.GOLD else if (radioMode) RC.CYAN else null
+    private lateinit var panelNote: TextView
 
     private val tabs by lazy {
         if (prayerMode) listOf(
@@ -49,6 +54,11 @@ class SettingsActivity : Activity() {
             Tab("ps_adjust", R.drawable.ic_timer) { fillAdjust() },
             Tab("ps_duas", R.drawable.ic_book) { fillDuas() },
             Tab("ps_card", R.drawable.ic_home) { fillPrayerCard() },
+        ) else if (radioMode) listOf(
+            Tab("rs_stations", R.drawable.ic_queue) { fillRadioStations() },
+            Tab("rs_play", R.drawable.ic_play_circle) { fillRadioPlay() },
+            Tab("rs_sleep_tab", R.drawable.ic_clock) { fillRadioSleep() },
+            Tab("rs_card", R.drawable.ic_home) { fillRadioCard() },
         ) else listOf(
             Tab("sec_general", R.drawable.ic_tune) { fillGeneral() },
             Tab("sec_clock", R.drawable.ic_clock) { fillClock() },
@@ -63,12 +73,14 @@ class SettingsActivity : Activity() {
     companion object {
         const val EXTRA_MODE = "mode"
         const val MODE_PRAYER = "prayer"
+        const val MODE_RADIO = "radio"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
-        if (prayerMode) Ui.accentOverride = Gold.GOLD
+        if (radioMode) Radio.init(this)
+        sectionAccent?.let { Ui.accentOverride = it }
         build(savedInstanceState?.getInt("tab") ?: 0, savedInstanceState?.getInt("row") ?: -1)
     }
 
@@ -80,16 +92,14 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (prayerMode) Ui.accentOverride = Gold.GOLD
+        sectionAccent?.let { Ui.accentOverride = it }
         rows.forEach { it.refresh() }
     }
 
     override fun onPause() {
         super.onPause()
-        if (prayerMode) {
-            Ui.accentOverride = null
-            Adhan.schedule(this)   // times / adhan settings may have changed
-        }
+        if (sectionMode) Ui.accentOverride = null
+        if (prayerMode) Adhan.schedule(this)   // times / adhan settings may have changed
     }
 
     private fun focusedRow(): Int = rows.indexOfFirst { it.view.hasFocus() }
@@ -99,7 +109,7 @@ class SettingsActivity : Activity() {
     private fun build(tab: Int, row: Int) {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = if (prayerMode) getDrawable(R.drawable.prayer_bg) else GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            background = if (prayerMode) getDrawable(R.drawable.prayer_bg) else if (radioMode) getDrawable(R.drawable.radio_bg) else GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0xFF0B1020.toInt(), 0xFF121833.toInt(), 0xFF0B1020.toInt()))
             setPadding(dp(36f), dp(30f), dp(36f), dp(30f))
         }
@@ -113,8 +123,19 @@ class SettingsActivity : Activity() {
                 background = GradientDrawable().apply { cornerRadius = dp(22f).toFloat(); setColor(0xD90A1736.toInt()); setStroke(dp(1f), 0x55F2C94C) }
                 setPadding(dp(14f), dp(18f), dp(14f), dp(14f))
             }
+            if (radioMode) {
+                background = GradientDrawable().apply { cornerRadius = dp(22f).toFloat(); setColor(RC.PANEL); setStroke(dp(1f), 0x5522D3EE) }
+                setPadding(dp(14f), dp(18f), dp(14f), dp(14f))
+            }
         }
-        if (prayerMode) {
+        if (radioMode) {
+            // radio logo + cyan title, like the radio section
+            val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6f), 0, dp(6f), dp(16f)) }
+            head.addView(ImageView(this).apply { setImageResource(R.drawable.radio_logo) }, LinearLayout.LayoutParams(dp(44f), dp(44f)).apply { marginEnd = dp(10f) })
+            head.addView(Ui.text(this, T.s("radio_settings"), 22f, bold = true, color = RC.CYAN))
+            col.addView(head)
+            col.addView(View(this).apply { setBackgroundColor(0x4022D3EE) }, LinearLayout.LayoutParams(-1, dp(1f)).apply { bottomMargin = dp(12f) })
+        } else if (prayerMode) {
             // logo + gold title, like the prayer screen
             val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6f), 0, dp(6f), dp(16f)) }
             head.addView(ImageView(this).apply { setImageDrawable(Ui.logo(this@SettingsActivity)) }, LinearLayout.LayoutParams(dp(44f), dp(44f)).apply { marginEnd = dp(10f) })
@@ -123,14 +144,16 @@ class SettingsActivity : Activity() {
             col.addView(View(this).apply { setBackgroundColor(0x40F2C94C) }, LinearLayout.LayoutParams(-1, dp(1f)).apply { bottomMargin = dp(12f) })
         } else col.addView(Ui.text(this, T.s("settings"), 28f, bold = true).apply { setPadding(dp(8f), 0, dp(8f), dp(18f)) })
         tabViews = tabs.mapIndexed { i, t -> tabView(i, t).also { col.addView(it) } }
-        page.addView(col, LinearLayout.LayoutParams(dp(if (prayerMode) 280f else 250f), -1))
+        page.addView(col, LinearLayout.LayoutParams(dp(if (sectionMode) 280f else 250f), -1))
 
         // Panel
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
-                cornerRadius = dp(22f).toFloat(); setColor(if (prayerMode) 0xD90A1736.toInt() else 0x14FFFFFF)
+                cornerRadius = dp(22f).toFloat()
+                setColor(if (prayerMode) 0xD90A1736.toInt() else if (radioMode) RC.PANEL else 0x14FFFFFF)
                 if (prayerMode) setStroke(dp(1f), 0x55F2C94C)
+                if (radioMode) setStroke(dp(1f), 0x4022D3EE)
             }
             setPadding(dp(30f), dp(24f), dp(30f), 0)
         }
@@ -139,7 +162,13 @@ class SettingsActivity : Activity() {
         panel.addView(Ui.text(this, T.s("ls_hint2"), 13f, color = 0x99FFFFFF.toInt()).apply { setPadding(0, dp(4f), 0, dp(14f)) })
         rowsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4f), dp(4f), dp(4f), dp(40f)) }
         scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false; addView(rowsBox) }
-        panel.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        panel.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        // a short note under the options of some tabs
+        panelNote = Ui.text(this, "", 13f, color = 0xB3FFFFFF.toInt()).apply {
+            visibility = View.GONE; setPadding(dp(4f), dp(12f), dp(4f), dp(18f)); textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        }
+        panel.addView(View(this).apply { setBackgroundColor(0x1AFFFFFF); visibility = View.GONE; tag = "noteLine" }, LinearLayout.LayoutParams(-1, dp(1f)))
+        panel.addView(panelNote, LinearLayout.LayoutParams(-1, -2))
         page.addView(panel, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(26f) })
 
         setContentView(page)
@@ -204,6 +233,7 @@ class SettingsActivity : Activity() {
         rows.clear()
         rowsBox.removeAllViews()
         panelTitle.text = T.s(tabs[i].titleKey)
+        note(null)
         tabs[i].fill()
         lockRows()
         scroll.scrollTo(0, 0)
@@ -226,6 +256,14 @@ class SettingsActivity : Activity() {
     private fun rebuild() {
         val r = focusedRow()
         build(current.coerceAtLeast(0), r)
+    }
+
+    /** the short note at the bottom of the panel (null = none) */
+    private fun note(key: String?) {
+        if (!::panelNote.isInitialized) return
+        panelNote.visibility = if (key == null) View.GONE else View.VISIBLE
+        (panelNote.parent as? LinearLayout)?.findViewWithTag<View>("noteLine")?.visibility = panelNote.visibility
+        if (key != null) panelNote.text = T.s(key)
     }
 
     // ---------------- tab contents ----------------
@@ -282,6 +320,7 @@ class SettingsActivity : Activity() {
             key = "saver", def = 4)
         option("o_pcard", onOff(), key = "pCardOn")
         option("o_mcard", onOff(), key = "mCardOn")
+        option("o_rcard", onOff(), key = "rCardOn")
         option("o_greet", onOff(), key = "greeting")
         action("o_name", value = { Prefs.userName.ifBlank { T.s("v_none") } }) { editName() }
     }
@@ -306,6 +345,9 @@ class SettingsActivity : Activity() {
         action("o_boot", value = { if (Settings.canDrawOverlays(this)) T.s("v_active") else T.s("v_inactive") }) { setup() }
         // original settings of the device: Fire TV, Xiaomi / Android TV, any Android
         action("o_sys", value = { T.s("v_open") }) { AppRepo.openSystemSettings(this) }
+        // how long the Fire TV may stay without a button before it sleeps (never while the radio plays)
+        option("o_firesleep", FireSleep.labels(), get = { FireSleep.index(this) },
+            set = { if (!FireSleep.set(this, it)) Ui.toast(this, T.s("fs_need")) }, note = T.s("fs_note"))
         action("o_tvsetup", value = { if (TvSetupActivity.isDefaultHome(this)) T.s("v_active") else T.s("v_open") }) {
             startActivity(Intent(this, TvSetupActivity::class.java))
         }
@@ -383,6 +425,63 @@ class SettingsActivity : Activity() {
         option("pd_every", listOf(T.f("v_sec", 30), T.s("v_1min"), T.s("v_2min"), T.s("v_5min")), key = "pDuaEvery", def = 1)
     }
 
+    // ---------------- radio (opened from the radio section) ----------------
+
+    private fun refreshAll() = rows.forEach { it.refresh() }
+
+    private fun fillRadioStations() {
+        action("rs_restore", value = { val n = Radio.removedCount(); if (n == 0) T.s("v_none") else T.f("rs_n", n) }) {
+            if (Radio.removedCount() == 0) Ui.toast(this, T.s("rs_none_deleted"))
+            else { Radio.restoreRemoved(); Ui.toast(this, T.s("r_restored")) }
+        }
+        action("rs_reload", value = { if (Radio.loading) T.s("r_loading") else T.s("v_update") }) {
+            Ui.toast(this, T.s("r_updating"))
+            Radio.refresh(true) { ok -> if (!isFinishing) { Ui.toast(this, T.s(if (ok) "r_updated" else "r_load_fail")); refreshAll() } }
+        }
+        action("rs_clear_recent", value = { val n = Radio.ids("recent").size; if (n == 0) T.s("v_none") else T.s("v_clear") }) {
+            Radio.clearRecent(); Ui.toast(this, T.s("rs_recent_cleared"))
+        }
+        note("rs_note_stations")
+    }
+
+    private fun fillRadioPlay() {
+        option("rs_start", listOf("rs_start_last", "rs_start_first", "rs_start_fav").map(T::s),
+            get = { Radio.startMode.coerceIn(0, 2) }, set = { Radio.startMode = it })
+        action("rs_fav", value = { Radio.favStation?.let { id -> Radio.byId(id)?.name } ?: T.s("v_none") }) {
+            RadioPicker.show(this, RadioPicker.FAV) { refreshAll() }
+        }
+        action("rs_pkg", value = { Radio.pkgName(Radio.cardPkg) }) {
+            RadioPicker.show(this, RadioPicker.PKG) { refreshAll() }
+        }
+        option("rs_fail", listOf("rs_fail_skip", "rs_fail_retry", "rs_fail_none").map(T::s),
+            get = { Radio.failMode.coerceIn(0, 2) }, set = { Radio.failMode = it })
+        option("rs_saver", listOf("rs_saver_keep", "rs_saver_stop").map(T::s),
+            get = { Radio.saverMode.coerceIn(0, 1) }, set = { Radio.saverMode = it })
+        note("rs_note_play")
+    }
+
+    private fun fillRadioSleep() {
+        val mins = Radio.SLEEP_MIN
+        option("r_sleep", mins.map { if (it == 0) T.s("v_off") else T.f("r_min", it) },
+            get = { if (Radio.sleepLeft() == 0) 0 else RadioStore.int("sleepIdx", 0).coerceIn(0, mins.size - 1) },
+            set = {
+                RadioStore.setInt("sleepIdx", it)
+                Radio.setSleep(mins[it])
+                Ui.toast(this, if (it == 0) T.s("r_sleep_off") else T.f("r_sleep_set", mins[it]))
+                refreshAll()
+            })
+        action("rs_left", value = { val l = Radio.sleepLeft(); if (l == 0) T.s("v_off") else T.f("r_left", l) }) {
+            if (Radio.sleepLeft() > 0) { Radio.setSleep(0); Ui.toast(this, T.s("r_sleep_off")); refreshAll() }
+        }
+        note("rs_note_sleep")
+    }
+
+    private fun fillRadioCard() {
+        option("o_rcard", onOff(), key = "rCardOn")
+        action("rc_open", value = { T.s("v_open") }) { finish() }
+        note("rs_note_card")
+    }
+
     private fun fillPrayerCard() {
         option("o_pcard", onOff(), key = "pCardOn")
         action("pc_open", value = { T.s("v_open") }) { finish() }
@@ -424,6 +523,7 @@ class SettingsActivity : Activity() {
         get: () -> Int = { Prefs.int(key, def).coerceIn(0, labels.size - 1) },
         set: (Int) -> Unit = { Prefs.setInt(key, it) },
         colorOf: ((Int) -> Int)? = null,
+        note: String? = null,
     ) {
         val (row, value) = rowView(titleKey)
         val refresh = {
@@ -433,7 +533,7 @@ class SettingsActivity : Activity() {
         }
         refresh()
         row.setOnClickListener {
-            Chooser.show(this, T.s(titleKey), labels, get(), colorOf) { picked ->
+            Chooser.show(this, T.s(titleKey), labels, get(), colorOf, note = note) { picked ->
                 if (picked != get()) set(picked)
                 if (row.isAttachedToWindow) refresh()
             }

@@ -121,6 +121,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         Prefs.init(this)
         settingsVersion = Prefs.version
+        Radio.init(this)
+        FireSleep.reapply(this)   // the chosen Fire TV sleep, in case Fire OS changed it back
         makeFormats()
 
         root = FrameLayout(this).apply { clipChildren = false }
@@ -141,8 +143,11 @@ class MainActivity : Activity() {
             topMargin = dp(92f); marginEnd = dp(30f)
         })
 
-        root.addView(buildCounter(), FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply {
-            marginEnd = dp(40f); bottomMargin = dp(150f * Prefs.iconScale)
+        // photo counter: under the cards; with the radio card there it moves to the other side (no overlap)
+        val counterSide = if (Prefs.int("rCardOn", 0) == 0) Gravity.START else Gravity.END
+        root.addView(buildCounter(), FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or counterSide).apply {
+            if (counterSide == Gravity.END) marginEnd = dp(40f) else marginStart = dp(40f)
+            bottomMargin = dp(150f * Prefs.iconScale)
         })
 
         // The dock never scrolls: it stays put and, if there are many apps, shrinks a bit to fit the screen.
@@ -279,6 +284,7 @@ class MainActivity : Activity() {
     private var pLeft: TextView? = null
     private var pAt = 0L
     private var matchCard: LinearLayout? = null
+    private var radioCard: RadioCard? = null
     private var games: List<Matches.Game> = emptyList()
     private var gameIndex = 0
     private var lastGames = 0L
@@ -371,6 +377,12 @@ class MainActivity : Activity() {
             c.visibility = View.GONE
             matchCard = c
             cardsBox.addView(c, LinearLayout.LayoutParams(-1, dp(100f)))
+        }
+        if (Prefs.int("rCardOn", 0) == 0) {
+            // radio under the matches: ⏯ in the middle, ◀ ▶ change the station, OK held / ☰ = packages
+            val rc = RadioCard(this)
+            radioCard = rc
+            cardsBox.addView(rc.view, LinearLayout.LayoutParams(-1, dp(76f)).apply { topMargin = dp(10f) })
         }
         return cardsBox
     }
@@ -558,6 +570,7 @@ class MainActivity : Activity() {
         OssiTvInstall.afterInstall(this)   // Ossi TV just installed from the dock → pin it, drop the file
         HomeRepair.ensureEnabled(this)     // Home service switched off (update, reset)? on again by itself
         refreshCards()
+        radioCard?.onResume()
         dock.post { linkFocus() }   // cards may have been switched on/off in the settings
         AppRepo.refreshIfChanged(this)
         if (builtVersion != AppRepo.version) buildDock()
@@ -588,6 +601,7 @@ class MainActivity : Activity() {
         main.removeCallbacks(nextGame)
         main.removeCallbacks(saverCheck)
         exitSaver(animate = false)
+        radioCard?.onPause()
         Adhan.launcherVisible = false
         PhotoHost.release(photoListener)
         rememberFocus()
@@ -774,14 +788,25 @@ class MainActivity : Activity() {
         val add = bottom[bx.indices.minByOrNull { bx[it] }!!]     // left end of the dock ("+")
         top.forEachIndexed { i, v -> v.nextFocusDownId = idOf(bottom[bx.indices.minByOrNull { Math.abs(bx[it] - tx[i]) }!!]) }
         bottom.forEachIndexed { i, v -> v.nextFocusUpId = idOf(top[tx.indices.minByOrNull { Math.abs(tx[it] - bx[i]) }!!]) }
-        val cards = listOfNotNull(prayerCard, matchCard).filter { it.visibility == View.VISIBLE }
+        val cards = listOfNotNull(prayerCard, matchCard, radioCard?.view).filter { it.visibility == View.VISIBLE }
         if (cards.isNotEmpty()) {
             val first = cards.first(); val last = cards.last()
             wifi.nextFocusDownId = idOf(first)
-            add.nextFocusUpId = idOf(last)
+            add.nextFocusUpId = idOf(last)          // ⬆ from the dock: the radio card's ⏯
             first.nextFocusUpId = idOf(wifi)
             last.nextFocusDownId = idOf(add)
-            if (first !== last) { first.nextFocusDownId = idOf(last); last.nextFocusUpId = idOf(first) }
+            for (k in 0 until cards.size - 1) { cards[k].nextFocusDownId = idOf(cards[k + 1]); cards[k + 1].nextFocusUpId = idOf(cards[k]) }
+        }
+        // ◀ ▶ stay inside the dock: its two ends no longer jump up to the top bar (up only with ⬆)
+        val rows = if (dock.orientation == LinearLayout.VERTICAL)
+            (0 until dock.childCount).map { dock.getChildAt(it) }.filter { it.tag == ROW }
+                .map { r -> (0 until (r as LinearLayout).childCount).map { r.getChildAt(it) } }
+        else listOf(dockItems())
+        for (r in rows) {
+            val vis = r.filter { it.visibility == View.VISIBLE && it.isFocusable }.sortedBy { cx(it) }
+            if (vis.isEmpty()) continue
+            vis.first().nextFocusLeftId = idOf(vis.first())
+            vis.last().nextFocusRightId = idOf(vis.last())
         }
     }
 
@@ -851,6 +876,7 @@ class MainActivity : Activity() {
     private fun enterSaver() {
         if (saverOn) return
         saverOn = true
+        if (Radio.saverMode == 1 && Radio.busy) Radio.pause()   // radio setting: stop with the screensaver
         Log.i("OssiHome", "screensaver on")
         for (v in saverViews()) v.animate().alpha(0f).setDuration(700).start()
     }
@@ -887,6 +913,12 @@ class MainActivity : Activity() {
         }
         lastInput = SystemClock.elapsedRealtime()
         if (moving == null) {
+            // ⏯ ⏪ ⏩ while the radio card has the focus: the radio (otherwise: the photos)
+            val rc = radioCard
+            if (rc != null && rc.view.hasFocus() && event.keyCode in MEDIA_KEYS) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) rc.mediaKey(event.keyCode)
+                return true
+            }
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && photoKey(event.keyCode)) return true
             if (event.keyCode in MEDIA_KEYS) return true   // the key's release
             return super.dispatchKeyEvent(event)

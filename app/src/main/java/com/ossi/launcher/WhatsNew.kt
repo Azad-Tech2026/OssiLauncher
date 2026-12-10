@@ -20,36 +20,36 @@ import android.widget.LinearLayout
  */
 object WhatsNew {
     /** Change this (and [notes]) for every release that should show "what's new". */
-    private const val ID = "2026-12-08"
+    private const val ID = "2026-12-11"
     private var dlg: Dialog? = null
 
     private class Note(val icon: Int, val ar: String, val de: String, val en: String)
 
     private val notes = listOf(
+        Note(R.drawable.ic_radio,
+            "قسم الراديو: إذاعات كردية بباقات، مع المفضلة والبحث ونقل وحذف المحطات",
+            "Radio: kurdische Sender in Paketen, mit Favoriten, Suche, Verschieben und Löschen",
+            "Radio: Kurdish stations in packages, with favourites, search, moving and deleting"),
+        Note(R.drawable.ic_quran,
+            "القرآن الكريم جوّا الراديو: إذاعات القرآن، وقرّاء مشهورين مع كل السور",
+            "Der Quran im Radio: Quran-Radios und bekannte Rezitatoren mit allen Suren",
+            "The Quran in the radio: Quran radios and well-known reciters with every surah"),
+        Note(R.drawable.ic_home,
+            "بطاقة الراديو بالواجهة: ⏯ بالنص، ◀ ▶ بيقلّبوا المحطة، وOK مطوّل لاختيار الباقة",
+            "Radio-Karte auf der Startseite: ⏯ in der Mitte, ◀ ▶ wechseln den Sender, OK lange für die Pakete",
+            "Radio card on the home screen: ⏯ in the middle, ◀ ▶ change the station, hold OK for the packages"),
         Note(R.drawable.ic_moon,
-            "شاشة التوقف: بعد شوي بدون أزرار، بتبين صورك مع الساعة والتاريخ والطقس بس (⏪⏩ بيقلّبوا الصور)",
-            "Bildschirmschoner: nach kurzer Zeit ohne Tasten nur deine Fotos mit Uhr, Datum und Wetter (⏪⏩ blättern die Fotos)",
-            "Screensaver: after a while without buttons, only your photos with clock, date and weather (⏪⏩ flip the photos)"),
-        Note(R.drawable.ic_tv,
-            "قسم تلفزيونات شاومي و Android TV: تفعيل اللانشر وزر Home بكبسة",
-            "Bereich für Xiaomi & Android TV: Launcher und Home-Taste mit einem Knopf aktivieren",
-            "Xiaomi & Android TV section: activate the launcher and the Home button with one button"),
-        Note(R.drawable.ic_photo,
-            "تغيير شعار اللانشر من الموبايل عبر الباركود",
-            "Launcher-Logo vom Handy per QR-Code ändern",
-            "Change the launcher logo from your phone via QR code"),
+            "الراديو بيضل شغّال مع شاشة التوقف، وبيوقف لحالو لما تفتح تطبيق تاني أو وقت الأذان",
+            "Das Radio läuft mit dem Bildschirmschoner weiter und stoppt bei einer anderen App oder zum Adhan",
+            "The radio keeps playing with the screensaver and stops for another app or the adhan"),
+        Note(R.drawable.ic_timer,
+            "نوم الفاير ستيك صار إلك تختارو (بالنظام)، وما بينام وقت الراديو شغّال",
+            "Ruhezustand des Fire TV selbst wählen (System) – er schläft nicht, solange das Radio läuft",
+            "Choose when the Fire TV sleeps (System) – it doesn't sleep while the radio plays"),
         Note(R.drawable.ic_apps,
-            "حجم الأيقونات والدرج صار يشتغل، ومعو حجم «كبير جداً»",
-            "Größe von Icons & Leiste funktioniert jetzt, auch „Sehr groß“",
-            "Icon & dock size now works, including “Extra large”"),
-        Note(R.drawable.ic_tune,
-            "التنقل بالإعدادات صار ثابت جوّا القسم",
-            "In den Einstellungen bleibt die Auswahl jetzt im Bereich",
-            "In the settings the focus now stays inside the section"),
-        Note(R.drawable.ic_settings,
-            "«إعدادات التلفزيون الأصلية» بتفتح على الفاير ستيك وكل أجهزة أندرويد",
-            "„Original-TV-Einstellungen“ öffnen sich auf Fire TV und jedem Android-Gerät",
-            "“Original TV settings” open on Fire TV and every Android device"),
+            "الدرج: ◀ ▶ بيضلّوا جوّا الدرج، وما بتطلع لفوق إلا بـ ⬆",
+            "Leiste: ◀ ▶ bleiben in der Leiste, nach oben nur mit ⬆",
+            "Dock: ◀ ▶ stay in the dock, up only with ⬆"),
     )
 
     /** Called when the home screen shows; shows the card once per new version (not after a fresh install). */
