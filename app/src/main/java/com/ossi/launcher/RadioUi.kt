@@ -34,6 +34,7 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
+import java.util.Collections
 import java.util.Locale
 
 /** Colours of the radio (neon: cyan / purple / pink; the Quran: green and gold). */
@@ -221,6 +222,33 @@ class ProgressLine(ctx: Context) : View(ctx) {
     }
 }
 
+/**
+ * Station logos load on their own two threads, so slow logo servers never hold up the
+ * weather or the matches card (they share the launcher's small download pool otherwise).
+ */
+object LogoLoader {
+    private val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    fun load(ctx: Context, url: String, key: String, done: (android.graphics.Bitmap?) -> Unit) {
+        val f = java.io.File(java.io.File(ctx.cacheDir, "img").apply { mkdirs() }, key.replace(Regex("[^A-Za-z0-9_.-]"), "_") + ".png")
+        pool.execute {
+            var b: android.graphics.Bitmap? = if (f.isFile) android.graphics.BitmapFactory.decodeFile(f.path) else null
+            if (b == null) try {
+                val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 6000; c.readTimeout = 6000
+                val bytes = c.inputStream.use { it.readBytes() }
+                c.disconnect()
+                var raw = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                if (raw != null && raw.width > 160) raw = android.graphics.Bitmap.createScaledBitmap(raw, 160, 160 * raw.height / raw.width, true)
+                if (raw != null) f.outputStream().use { raw.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                b = raw
+            } catch (_: Throwable) { }
+            main.post { done(b) }
+        }
+    }
+}
+
 /** Round station picture: the logo if there is one, else coloured initials; Quran items: gold letter on green. */
 class Avatar(ctx: Context, sizeDp: Float) : FrameLayout(ctx) {
     private val size = Ui.dp(ctx, sizeDp)
@@ -245,7 +273,7 @@ class Avatar(ctx: Context, sizeDp: Float) : FrameLayout(ctx) {
         val u = s.logo
         url = u
         img.setImageDrawable(null)
-        if (u != null) Net.bitmap(context, u, "rlogo_" + u.hashCode()) { b -> if (b != null && url == u) img.setImageBitmap(b) }
+        if (u != null) LogoLoader.load(context, u, "rlogo_" + u.hashCode()) { b -> if (b != null && url == u) img.setImageBitmap(b) }
     }
 
     fun bindLetter(t: String, quran: Boolean) {
@@ -458,15 +486,18 @@ object OptionsMenu {
 
 /**
  * The package + station window (OK held or ☰ on the home card, and the radio settings):
- * packages on one side, their stations on the other.
- *  PLAY: OK on a station plays it and the card keeps that package
+ * packages on one side (favourites, Kurdistan radios with their countries, German, Arabic, Quran,
+ * reciters), their stations on the other.
+ *  PLAY: OK on a station plays it and the card keeps that package; OK on a reciter shows his surahs
  *  FAV:  OK on a station makes it the favourite radio
  *  PKG:  OK on a package (or one of its stations) makes it the card's package
+ * OK held or ☰ on a station: move · favourite · delete. ▲ on the first and ▼ on the last row stay.
  */
 object RadioPicker {
     const val PLAY = 0
     const val FAV = 1
     const val PKG = 2
+    private const val OPEN = "open"
 
     fun show(act: Activity, mode: Int, onDone: (() -> Unit)? = null) {
         if (act.isFinishing) return
@@ -484,28 +515,20 @@ object RadioPicker {
             setPadding(dp(18f), dp(16f), dp(18f), dp(12f))
         }
         Ui.direction(card)
-
-        // header: title + "open the radio section"
         val head = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(ImageView(act).apply { setImageResource(R.drawable.ic_radio); imageTintList = ColorStateList.valueOf(RC.CYAN) },
             LinearLayout.LayoutParams(dp(26f), dp(26f)).apply { marginEnd = dp(12f) })
         head.addView(Ui.text(act, T.s(when (mode) { FAV -> "rp_title_fav"; PKG -> "rp_title_pkg"; else -> "rp_title" }), 20f, bold = true),
             LinearLayout.LayoutParams(0, -2, 1f))
-        val open = Ui.navChip(act, T.s("rp_open"), act.getDrawable(R.drawable.ic_radio)) {
-            d.dismiss(); act.startActivity(Intent(act, RadioActivity::class.java))
-        }
-        if (mode == PLAY) head.addView(open)
         card.addView(head, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12f) })
 
         val body = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
-        // packages
         val pcol = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         pcol.addView(Ui.text(act, T.s("rp_packages"), 11.5f, color = 0x88FFFFFF.toInt()).apply { setPadding(dp(8f), 0, dp(8f), dp(6f)) })
         val pbox = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(2f), 0, dp(2f)) }
         val pscroll = ScrollView(act).apply { isVerticalScrollBarEnabled = false; addView(pbox) }
         pcol.addView(pscroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        body.addView(pcol, LinearLayout.LayoutParams(dp(228f), -1))
-        // stations
+        body.addView(pcol, LinearLayout.LayoutParams(dp(232f), -1))
         val scol = LinearLayout(act).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply { cornerRadius = dp(16f).toFloat(); setColor(0x0DFFFFFF) }
@@ -514,30 +537,67 @@ object RadioPicker {
         val shead = Ui.text(act, "", 11.5f, color = 0x88FFFFFF.toInt()).apply { setPadding(dp(8f), 0, dp(8f), dp(6f)) }
         scol.addView(shead)
         val empty = Ui.text(act, T.s("r_empty"), 14f, color = 0x99FFFFFF.toInt()).apply { gravity = Gravity.CENTER; visibility = View.GONE }
-        var stations: List<Station> = emptyList()
+        val foot = Ui.text(act, "", 12f, color = 0xA0FFFFFF.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, dp(9f), 0, 0) }
+
+        // what the list shows: stations, reciters, or the surahs of [sub]
+        var items: MutableList<Any> = mutableListOf()
+        var sub: Reciter? = null
+        var curPkg = ""
+        var moving: Any? = null
+        var moveOrig: List<Any>? = null
         lateinit var list: ListView
+
+        fun idOf(o: Any) = when (o) { is Station -> o.id; is Reciter -> o.id; else -> "" }
+        fun isPlaying(o: Any): Boolean {
+            val c = Radio.cur ?: return false
+            return when (o) {
+                is Station -> c.id == o.id
+                is Reciter -> c.isSurah && c.reciter?.key == o.key
+                else -> false
+            }
+        }
+        fun quranOf(o: Any) = o is Reciter || (o is Station && o.isQuran)
+        fun focusedRow(pos: Int) = list.hasFocus() && pos == list.selectedItemPosition
         fun restyle() {
             for (i in 0 until list.childCount) {
                 val v = list.getChildAt(i); val pos = list.firstVisiblePosition + i
                 val h = v.tag as? RowHolder ?: continue
-                val s = stations.getOrNull(pos) ?: continue
-                h.style(list.hasFocus() && pos == list.selectedItemPosition, Radio.cur?.id == s.id, s.isQuran, false)
+                val o = items.getOrNull(pos) ?: continue
+                h.style(focusedRow(pos), isPlaying(o), quranOf(o), moving != null && idOf(o) == idOf(moving!!))
             }
         }
         list = radioList(act) { restyle() }
         val adapter = object : BaseAdapter() {
-            override fun getCount() = stations.size
-            override fun getItem(p: Int) = stations[p]
+            override fun getCount() = items.size
+            override fun getItem(p: Int) = items[p]
             override fun getItemId(p: Int) = p.toLong()
             override fun getView(pos: Int, cv: View?, parent: ViewGroup?): View {
                 val h = cv?.tag as? RowHolder ?: RowHolder(act, true)
-                val s = stations[pos]
-                h.av.bindStation(s)
-                h.title.text = s.name
-                h.sub.text = if (s.isQuran) RadioData.quranSub(s) else listOf(s.codec, if (s.br > 0) "${s.br}k" else "").filter { it.isNotBlank() }.joinToString(" · ")
-                val playing = Radio.cur?.id == s.id
-                h.marks((pos + 1).toString(), playing, if (mode == FAV) (Radio.favStation == s.id) else Radio.isFav(s.id), quran = s.isQuran)
-                h.style(list.hasFocus() && pos == list.selectedItemPosition, playing, s.isQuran, false)
+                val o = items[pos]
+                val playing = isPlaying(o)
+                when (o) {
+                    is Reciter -> {
+                        h.numberSlot(true)
+                        h.av.bindLetter(o.letter, true)
+                        h.title.text = o.name
+                        h.sub.text = o.style + " · " + T.f("q_surahs", o.surahs.size)
+                        h.marks((pos + 1).toString(), playing, Radio.isFav(o.id), quran = true)
+                    }
+                    is Station -> if (o.isSurah) {
+                        h.numberSlot(false)
+                        h.av.bindLetter(o.surah.toString(), true)
+                        h.title.text = o.name
+                        h.sub.text = RadioData.surahInfo(o.surah)
+                        h.marks("", playing, null, quran = true, endDotOnly = true)
+                    } else {
+                        h.numberSlot(true)
+                        h.av.bindStation(o)
+                        h.title.text = o.name
+                        h.sub.text = if (o.isQuran) RadioData.quranSub(o) else RC.meta(o)
+                        h.marks((pos + 1).toString(), playing, if (mode == FAV) (Radio.favStation == o.id) else Radio.isFav(o.id), quran = o.isQuran)
+                    }
+                }
+                h.style(focusedRow(pos), playing, quranOf(o), moving != null && idOf(o) == idOf(moving!!))
                 return h.root
             }
         }
@@ -548,60 +608,69 @@ object RadioPicker {
         scol.addView(sframe, LinearLayout.LayoutParams(-1, 0, 1f))
         body.addView(scol, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(12f) })
         card.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
-        card.addView(Ui.text(act, T.s(if (mode == PKG) "rp_hint_pkg" else "rp_hint"), 12f, color = 0xA0FFFFFF.toInt()).apply {
-            gravity = Gravity.CENTER; setPadding(0, dp(9f), 0, 0)
-        })
-
-        // fill the packages
-        val pkgs = Radio.packages()
-        var curPkg = when {
-            mode == PKG -> Radio.cardPkg
-            mode == FAV -> Radio.favStation?.let { f -> pkgs.firstOrNull { p -> Radio.pkgStations(p.first).any { it.id == f } }?.first } ?: Radio.cardPkg
-            else -> Radio.cur?.let { c -> if (Radio.pkgStations(Radio.cardPkg).any { it.id == c.id }) Radio.cardPkg else null }
-                ?: Radio.cur?.let { c -> pkgs.firstOrNull { p -> p.first != "fav" && Radio.pkgStations(p.first).any { it.id == c.id } }?.first }
-                ?: Radio.cardPkg
+        card.addView(foot)
+        fun hint() {
+            foot.setTextColor(if (moving != null) RC.CYAN else 0xA0FFFFFF.toInt())
+            foot.text = T.s(when { moving != null -> "r_move_hint"; mode == PKG -> "rp_hint_pkg"; else -> "rp_hint" })
         }
-        if (pkgs.none { it.first == curPkg }) curPkg = pkgs.firstOrNull()?.first ?: "all"
+        hint()
+
+        // ---- packages
+        val pkgs: List<Pair<String, Int>> = Radio.packages(withReciters = mode == PLAY) + (if (mode == PLAY) listOf(OPEN to -1) else emptyList())
         val prow = ArrayList<LinearLayout>()
         val pcount = ArrayList<TextView>()
-        var number = 0
+        fun gold(id: String) = id == "quran" || id == "reciters"
         fun styleP() {
             prow.forEachIndexed { i, r ->
-                val act0 = pkgs[i].first == curPkg
+                val id = pkgs[i].first
+                val on = id == curPkg
                 val f = r.hasFocus()
-                val q = pkgs[i].first == "quran"
-                val tint = if (q) RC.GOLD else RC.CYAN
+                val tint = if (gold(id)) RC.GOLD else RC.CYAN
                 r.background = GradientDrawable().apply {
                     cornerRadius = dp(11f).toFloat()
-                    setColor(when { f -> 0x33FFFFFF; act0 -> (tint and 0x00FFFFFF) or 0x29000000; else -> 0 })
+                    setColor(when { f -> 0x33FFFFFF; on -> (tint and 0x00FFFFFF) or 0x29000000; else -> 0 })
                     if (f) setStroke(dp(2f), tint)
                 }
-                pcount[i].setTextColor(if (act0) tint else 0x88FFFFFF.toInt())
+                pcount[i].setTextColor(if (on) tint else 0x88FFFFFF.toInt())
             }
         }
-        fun openPkg(id: String, selectId: String?) {
-            curPkg = id
-            stations = Radio.pkgStations(id)
-            shead.text = T.f("rp_of", Radio.pkgName(id), stations.size)
-            empty.visibility = if (stations.isEmpty()) View.VISIBLE else View.GONE
-            empty.text = if (Radio.loading && Radio.stations.isEmpty() && id != "quran") T.s("r_loading") else T.s("r_empty")
+        fun stationsOf(id: String): List<Any> = if (id == "reciters") Radio.mainReciters() else Radio.pkgStations(id)
+        fun fill(selectId: String?) {
+            val r = sub
+            items = if (r != null) r.surahs.map { r.surah(it) }.toMutableList<Any>() else stationsOf(curPkg).toMutableList()
+            shead.text = if (r != null) r.name + " · " + r.style + "   ·   " + T.s("rp_back_rc")
+                else T.f("rp_of", Radio.pkgName(curPkg), items.size)
+            empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+            empty.text = if (Radio.loading && Radio.stations.isEmpty() && curPkg != "quran" && curPkg != "reciters") T.s("r_loading") else T.s("r_empty")
             adapter.notifyDataSetChanged()
-            val i = selectId?.let { s -> stations.indexOfFirst { it.id == s } } ?: -1
+            val i = selectId?.let { s -> items.indexOfFirst { idOf(it) == s } } ?: -1
             list.setSelection(maxOf(0, i))
+        }
+        fun openPkg(id: String, selectId: String?) {
+            curPkg = id; sub = null
+            fill(selectId)
             styleP()
         }
         val toStations = if (rtl) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
         val toPkgs = if (rtl) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+        var number = 0
         pkgs.forEachIndexed { i, (id, n) ->
+            val sub0 = id.startsWith("cc-")
             val r = LinearLayout(act).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10f), 0, dp(10f), 0)
                 isFocusable = true; isClickable = true
             }
+            fun icon(res: Int, tint: Int) = r.addView(ImageView(act).apply { setImageResource(res); imageTintList = ColorStateList.valueOf(tint) },
+                LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { marginEnd = dp(9f) })
             when (id) {
-                "fav" -> r.addView(ImageView(act).apply { setImageResource(R.drawable.ic_heart); imageTintList = ColorStateList.valueOf(RC.HOT) }, LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { marginEnd = dp(9f) })
-                "all" -> r.addView(ImageView(act).apply { setImageResource(R.drawable.ic_list); imageTintList = ColorStateList.valueOf(RC.CYAN) }, LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { marginEnd = dp(9f) })
-                "quran" -> r.addView(ImageView(act).apply { setImageResource(R.drawable.ic_quran); imageTintList = ColorStateList.valueOf(RC.GOLD) }, LinearLayout.LayoutParams(dp(18f), dp(18f)).apply { marginEnd = dp(9f) })
+                "fav" -> icon(R.drawable.ic_heart, RC.HOT)
+                "all" -> icon(R.drawable.ic_flag, RC.CYAN)
+                "de" -> icon(R.drawable.ic_radio, RC.WAIT)
+                "ar" -> icon(R.drawable.ic_radio, 0xFFFF8A65.toInt())
+                "quran" -> icon(R.drawable.ic_quran, RC.GOLD)
+                "reciters" -> icon(R.drawable.ic_mic, RC.GOLD)
+                OPEN -> icon(R.drawable.ic_radio, RC.CYAN)
                 else -> {
                     number++
                     r.addView(Ui.text(act, number.toString(), 11f, bold = true).apply {
@@ -610,34 +679,128 @@ object RadioPicker {
                     }, LinearLayout.LayoutParams(dp(22f), dp(22f)).apply { marginEnd = dp(9f) })
                 }
             }
-            r.addView(Ui.text(act, Radio.pkgName(id), 14f, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
-                LinearLayout.LayoutParams(0, -2, 1f))
-            val cnt = Ui.text(act, n.toString(), 12f, color = 0x88FFFFFF.toInt())
+            r.addView(Ui.text(act, if (id == OPEN) T.s("rp_open") else Radio.pkgName(id), if (sub0) 13f else 14f, bold = true).apply {
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            val cnt = Ui.text(act, if (n >= 0) n.toString() else "", 12f, color = 0x88FFFFFF.toInt())
             r.addView(cnt)
             prow += r; pcount += cnt
-            r.setOnFocusChangeListener { _, has -> if (has && curPkg != id) openPkg(id, null); styleP() }
+            r.setOnFocusChangeListener { _, has -> if (has && id != OPEN && curPkg != id) openPkg(id, null); styleP() }
             r.setOnClickListener {
-                when (mode) {
-                    PKG -> { Radio.cardPkg = id; d.dismiss(); Ui.toast(act, T.f("rp_pkg_set", Radio.pkgName(id))); onDone?.invoke() }
-                    else -> if (stations.isNotEmpty()) list.requestFocus()
+                when {
+                    id == OPEN -> { d.dismiss(); act.startActivity(Intent(act, RadioActivity::class.java)) }
+                    mode == PKG -> { Radio.cardPkg = id; d.dismiss(); Ui.toast(act, T.f("rp_pkg_set", Radio.pkgName(id))); onDone?.invoke() }
+                    items.isNotEmpty() -> list.requestFocus()
                 }
             }
             r.setOnKeyListener { _, code, ev ->
-                if (code == toStations && ev.action == KeyEvent.ACTION_DOWN) { if (stations.isNotEmpty()) list.requestFocus(); true } else false
+                if (ev.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                when {
+                    code == toStations -> { if (items.isNotEmpty() && id != OPEN) list.requestFocus(); true }
+                    code == KeyEvent.KEYCODE_DPAD_UP && i == 0 -> true                 // ▲ on the first: stays
+                    code == KeyEvent.KEYCODE_DPAD_DOWN && i == pkgs.size - 1 -> true   // ▼ on the last: stays
+                    else -> false
+                }
             }
-            pbox.addView(r, LinearLayout.LayoutParams(-1, dp(38f)).apply { bottomMargin = dp(4f) })
+            pbox.addView(r, LinearLayout.LayoutParams(-1, dp(if (sub0) 33f else 38f)).apply {
+                bottomMargin = dp(4f); if (sub0) marginStart = dp(16f)
+            })
         }
+
+        // ---- options (OK held / ☰) and moving inside the window
+        fun canOrder() = sub == null && curPkg != "reciters" && items.size > 1
+        fun startMove(pos: Int) {
+            moving = items.getOrNull(pos) ?: return
+            moveOrig = items.toList()
+            hint(); adapter.notifyDataSetChanged(); list.setSelection(pos)
+        }
+        fun endMove(save: Boolean) {
+            val m = moving ?: return
+            moving = null
+            if (save) { Radio.saveOrder(curPkg, items.map { idOf(it) }); Ui.toast(act, T.s("r_order_saved")) }
+            else moveOrig?.let { items = it.toMutableList() }
+            moveOrig = null
+            hint(); adapter.notifyDataSetChanged()
+            items.indexOfFirst { idOf(it) == idOf(m) }.takeIf { it >= 0 }?.let { list.setSelection(it) }
+        }
+        fun options(pos: Int) {
+            val o = items.getOrNull(pos) ?: return
+            val menu = ArrayList<OptionsMenu.Item>()
+            val title: String
+            val id = idOf(o)
+            when {
+                o is Station && !o.isSurah -> {
+                    title = o.name
+                    if (canOrder()) menu += OptionsMenu.Item(R.drawable.ic_move, T.s("r_move"), RC.CYAN) { startMove(pos) }
+                    val fav = Radio.isFav(id)
+                    menu += OptionsMenu.Item(if (fav) R.drawable.ic_heart else R.drawable.ic_heart_line, T.s(if (fav) "r_fav_del" else "r_fav_add"), RC.HOT) {
+                        Ui.toast(act, T.s(if (Radio.toggleFav(id)) "r_fav_added" else "r_fav_removed"))
+                    }
+                    menu += OptionsMenu.Item(R.drawable.ic_trash, T.s("r_delete"), RC.ERR) {
+                        OptionsMenu.confirm(act, T.f("r_del_q", o.name), T.s("r_delete")) {
+                            Radio.remove(id); Ui.toast(act, T.s("r_deleted"))
+                            fill(items.getOrNull(pos + 1)?.let { idOf(it) } ?: items.getOrNull(pos - 1)?.let { idOf(it) })
+                        }
+                    }
+                }
+                o is Reciter -> {
+                    title = o.name + " · " + o.style
+                    val fav = Radio.isFav(id)
+                    menu += OptionsMenu.Item(if (fav) R.drawable.ic_heart else R.drawable.ic_heart_line, T.s(if (fav) "r_fav_del" else "r_fav_add"), RC.HOT) {
+                        Ui.toast(act, T.s(if (Radio.toggleFav(id)) "r_fav_added" else "r_fav_removed"))
+                    }
+                }
+                else -> return
+            }
+            OptionsMenu.show(act, title, menu, if (quranOf(o)) RC.GOLD else RC.CYAN)
+        }
+
         list.setOnKeyListener { _, code, ev ->
-            if (code == toPkgs && ev.action == KeyEvent.ACTION_DOWN) {
-                pkgs.indexOfFirst { it.first == curPkg }.takeIf { it >= 0 }?.let { prow[it].requestFocus() }; true
-            } else false
+            val down = ev.action == KeyEvent.ACTION_DOWN
+            if (moving != null) {
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        if (down) {
+                            val i = list.selectedItemPosition; val j = i + if (code == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
+                            if (i >= 0 && j in items.indices) { Collections.swap(items, i, j); adapter.notifyDataSetChanged(); list.setSelection(j) }
+                        }
+                        return@setOnKeyListener true
+                    }
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> { if (!down) endMove(true); return@setOnKeyListener true }
+                    KeyEvent.KEYCODE_BACK -> { if (!down) endMove(false); return@setOnKeyListener true }
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MENU -> return@setOnKeyListener true
+                }
+                return@setOnKeyListener false
+            }
+            when {
+                code == KeyEvent.KEYCODE_MENU -> { if (!down) options(list.selectedItemPosition); true }
+                code == KeyEvent.KEYCODE_BACK && sub != null -> {
+                    if (!down) { val k = sub!!.id; sub = null; fill(k) }
+                    true
+                }
+                !down -> false
+                code == toPkgs -> { pkgs.indexOfFirst { it.first == curPkg }.takeIf { it >= 0 }?.let { prow[it].requestFocus() }; true }
+                code == KeyEvent.KEYCODE_DPAD_UP && list.selectedItemPosition <= 0 -> true
+                code == KeyEvent.KEYCODE_DPAD_DOWN && list.selectedItemPosition >= items.size - 1 -> true
+                else -> false
+            }
         }
+        list.setOnItemLongClickListener { _, _, pos, _ -> if (moving == null) options(pos); true }
         list.setOnItemClickListener { _, _, pos, _ ->
-            val s = stations.getOrNull(pos) ?: return@setOnItemClickListener
+            if (moving != null) return@setOnItemClickListener
+            val o = items.getOrNull(pos) ?: return@setOnItemClickListener
+            if (o is Reciter) {   // a reciter: his surahs (the last one heard selected)
+                sub = o
+                val c = Radio.cur
+                val n = if (c?.isSurah == true && c.reciter?.key == o.key) c.surah else Radio.lastSurah(o)
+                fill(if (n > 0) o.surah(n).id else null)
+                return@setOnItemClickListener
+            }
+            val s = o as Station
             when (mode) {
                 PLAY -> {
-                    Radio.cardPkg = curPkg
-                    if (Radio.cur?.id == s.id && Radio.busy) Unit else Radio.play(s, stations)
+                    if (!s.isSurah) Radio.cardPkg = curPkg
+                    if (!(Radio.cur?.id == s.id && Radio.busy)) Radio.play(s, if (s.isSurah) null else items.filterIsInstance<Station>())
                 }
                 FAV -> { Radio.favStation = s.id; Ui.toast(act, T.f("rp_fav_set", s.name)) }
                 PKG -> { Radio.cardPkg = curPkg; Ui.toast(act, T.f("rp_pkg_set", Radio.pkgName(curPkg))) }
@@ -646,27 +809,50 @@ object RadioPicker {
             onDone?.invoke()
         }
 
+        // where to start
         val selectId = when (mode) { FAV -> Radio.favStation; PKG -> null; else -> Radio.cur?.id }
-        openPkg(curPkg, selectId)
+        val pkgIds = pkgs.map { it.first }
+        val cur = Radio.cur
+        curPkg = when {
+            mode == PKG -> Radio.cardPkg
+            mode == PLAY && cur?.isSurah == true -> "reciters"
+            selectId != null -> pkgIds.firstOrNull { p -> p != "fav" && p != OPEN && p != "reciters" && Radio.pkgStations(p).any { it.id == selectId } }
+                ?.let { p -> if (Radio.pkgStations(Radio.cardPkg).any { it.id == selectId }) Radio.cardPkg else p } ?: Radio.cardPkg
+            else -> Radio.cardPkg
+        }
+        if (curPkg !in pkgIds) curPkg = pkgIds.firstOrNull { it != OPEN } ?: "all"
+        if (curPkg == "reciters" && cur?.isSurah == true) {
+            val rc = cur.reciter
+            if (rc != null && RadioData.MAIN.any { it.key == rc.key }) { sub = rc; fill(cur.id) } else { sub = null; fill(null) }
+            styleP()
+        } else openPkg(curPkg, selectId)
 
-        // the list refreshes when the stations arrive / the playing one changes
         val l: () -> Unit = {
-            val keep = stations.getOrNull(list.selectedItemPosition)?.id
-            val fresh = Radio.pkgStations(curPkg)
-            if (fresh.size != stations.size) openPkg(curPkg, keep) else { adapter.notifyDataSetChanged() }
+            if (moving == null) {
+                val keep = items.getOrNull(list.selectedItemPosition)?.let { idOf(it) }
+                val fresh = if (sub != null) items.size else stationsOf(curPkg).size
+                if (fresh != items.size) fill(keep) else adapter.notifyDataSetChanged()
+            }
         }
         Radio.listen(l)
         d.setOnDismissListener { Radio.unlisten(l) }
+        d.setOnKeyListener { _, code, ev ->
+            // Back with the surahs open: back to the reciters (not closing the window)
+            if (code == KeyEvent.KEYCODE_BACK && (sub != null || moving != null) && !list.hasFocus()) {
+                if (ev.action == KeyEvent.ACTION_UP) { if (moving != null) endMove(false) else { val k = sub!!.id; sub = null; fill(k) } }
+                true
+            } else false
+        }
 
         d.setContentView(card)
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout(dp(700f), dp(446f))
+            setLayout(dp(720f), dp(460f))
             setDimAmount(0.74f)
         }
         d.setOnShowListener {
-            val pi = pkgs.indexOfFirst { it.first == curPkg }
-            if (mode != PKG && stations.isNotEmpty() && (selectId == null || stations.any { it.id == selectId })) list.requestFocus()
+            val pi = pkgIds.indexOf(curPkg)
+            if (mode != PKG && items.isNotEmpty() && (selectId == null || items.any { idOf(it) == selectId })) list.requestFocus()
             else if (pi >= 0) prow[pi].requestFocus()
             styleP()
         }

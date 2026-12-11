@@ -247,7 +247,7 @@ class RadioCard(private val act: Activity) {
     private fun pkgOf(s: Station?): String {
         val p = Radio.cardPkg
         if (s == null || Radio.pkgStations(p).any { it.id == s.id }) return p
-        return if (s.isQuran) "quran" else "cc-" + s.cc
+        return if (s.isQuran) "quran" else if (s.pack != "kurd") s.pack else "cc-" + s.cc
     }
 
     private fun progress() {

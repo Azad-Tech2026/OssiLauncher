@@ -14,26 +14,39 @@ object FireSleep {
     private const val KEY = "sleep_timeout"
     /** "never" = the same huge value Fire OS uses for its own "never" screen timeout */
     private const val NEVER = 2147460000L
-    private val MS = longArrayOf(5 * 60_000L, 10 * 60_000L, 20 * 60_000L, 30 * 60_000L, 60 * 60_000L, 120 * 60_000L, 240 * 60_000L, NEVER)
+    /** only a few choices (small window): 30 min, 1 h, 4 h, never */
+    private val MS = longArrayOf(30 * 60_000L, 60 * 60_000L, 240 * 60_000L, NEVER)
+    private val OLD = longArrayOf(5 * 60_000L, 10 * 60_000L, 20 * 60_000L, 30 * 60_000L, 60 * 60_000L, 120 * 60_000L, 240 * 60_000L, NEVER)
+    private const val PREF = "fireSleep2"
 
-    fun labels(): List<String> = listOf("fs_5", "fs_10", "fs_20", "fs_30", "fs_60", "fs_120", "fs_240", "fs_never").map(T::s)
+    fun labels(): List<String> = listOf("fs_30", "fs_60", "fs_240", "fs_never").map(T::s)
+
+    private fun nearest(v: Long) = MS.indices.minByOrNull { Math.abs(MS[it] - v) } ?: 1
+
+    /** the chosen option (also from 1.1.20, which had more choices); -1 = never chosen */
+    private fun chosen(): Int {
+        val c = Prefs.int(PREF, -1)
+        if (c in MS.indices) return c
+        val old = Prefs.int("fireSleep", -1)
+        return if (old in OLD.indices) nearest(OLD[old]) else -1
+    }
 
     private fun current(ctx: Context): Long = try { Settings.Secure.getLong(ctx.contentResolver, KEY, -2L) } catch (_: Throwable) { -2L }
 
     /** chosen option; not chosen yet: what the device has now (20 min by default) */
     fun index(ctx: Context): Int {
-        val chosen = Prefs.int("fireSleep", -1)
-        if (chosen in MS.indices) return chosen
+        val c = chosen()
+        if (c >= 0) return c
         val cur = current(ctx)
-        if (cur == -2L) return 2
+        if (cur == -2L) return 0
         if (cur <= 0L || cur >= NEVER) return MS.size - 1
-        return MS.indices.minByOrNull { Math.abs(MS[it] - cur) } ?: 2
+        return nearest(cur)
     }
 
     /** false = no permission to change it */
     fun set(ctx: Context, i: Int): Boolean {
         val ok = write(ctx, MS[i.coerceIn(0, MS.size - 1)])
-        if (ok) Prefs.setInt("fireSleep", i)
+        if (ok) Prefs.setInt(PREF, i)
         return ok
     }
 
@@ -43,7 +56,7 @@ object FireSleep {
 
     /** On launcher start: put the chosen value back if something changed it. */
     fun reapply(ctx: Context) {
-        val i = Prefs.int("fireSleep", -1)
+        val i = chosen()
         if (i !in MS.indices) return
         if (current(ctx) != MS[i]) write(ctx, MS[i])
     }

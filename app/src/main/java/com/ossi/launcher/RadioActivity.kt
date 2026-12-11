@@ -144,7 +144,13 @@ class RadioActivity : Activity() {
         subtitle = Ui.text(this, "", 13f, color = 0xB3FFFFFF.toInt(), shadow = true)
         hcol.addView(subtitle)
         head.addView(hcol, LinearLayout.LayoutParams(0, -2, 1f))
-        val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; clipChildren = false }
+        // the round buttons grow a bit with the focus: nothing around them may cut their frame
+        root.clipChildren = false; page.clipChildren = false; page.clipToPadding = false
+        head.clipChildren = false; head.clipToPadding = false
+        val btns = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false; clipToPadding = false; setPadding(dp(6f), dp(6f), dp(6f), dp(6f))
+        }
         fun add(v: View) = btns.addView(v, LinearLayout.LayoutParams(dp(44f), dp(44f)).apply { marginStart = dp(12f) })
         add(radioRoundButton(this, R.drawable.ic_back, T.s("back"), RC.CYAN) { finish() })
         add(radioRoundButton(this, R.drawable.ic_refresh, T.s("r_reload"), RC.CYAN) { reload() })
@@ -324,7 +330,6 @@ class RadioActivity : Activity() {
         var number = 0
         cats.forEachIndexed { i, c ->
             if (c.type == Radio.C_QURAN) catBox.addView(section(T.s("q_title"), true))
-            if (c.type == Radio.C_CC && (i == 0 || cats[i - 1].type != Radio.C_CC)) catBox.addView(section(T.s("rp_packages"), false))
             val r = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10f), 0, dp(10f), 0); isFocusable = true; isClickable = true
@@ -332,7 +337,8 @@ class RadioActivity : Activity() {
             val icon = when (c.type) {
                 Radio.C_RECENT -> R.drawable.ic_history to RC.CYAN
                 Radio.C_FAV -> R.drawable.ic_heart to RC.HOT
-                Radio.C_ALL -> R.drawable.ic_list to RC.CYAN
+                Radio.C_ALL -> R.drawable.ic_flag to RC.CYAN
+                Radio.C_PACK -> R.drawable.ic_radio to (if (c.id == "de") RC.WAIT else 0xFFFF8A65.toInt())
                 Radio.C_QURAN -> R.drawable.ic_radio to RC.GOLD
                 Radio.C_RECITERS -> R.drawable.ic_mic to RC.GOLD
                 else -> null
@@ -357,7 +363,10 @@ class RadioActivity : Activity() {
             r.setOnKeyListener { _, code, ev ->
                 if (code == towardList && ev.action == KeyEvent.ACTION_DOWN) { main.removeCallbacks(catSel); if (pendingCat == i) selectCat(i, false); if (items.isNotEmpty()) list.requestFocus(); true } else false
             }
-            catBox.addView(r, LinearLayout.LayoutParams(-1, dp(42f)).apply { bottomMargin = dp(3f) })
+            // the countries sit under "Kurdistan radios", a little indented
+            catBox.addView(r, LinearLayout.LayoutParams(-1, dp(if (c.type == Radio.C_CC) 36f else 42f)).apply {
+                bottomMargin = dp(3f); if (c.type == Radio.C_CC) marginStart = dp(14f)
+            })
             catRows += r; catCounts += cnt
         }
         if (curId != null) cats.indexOfFirst { it.id == curId }.takeIf { it >= 0 }?.let { curCat = it }
@@ -426,7 +435,7 @@ class RadioActivity : Activity() {
             c.type == Radio.C_RECITERS -> Radio.mainReciters().map { Item(RCI, rc = it) } + Item(ALLRC)
             c.type == Radio.C_ALL -> Radio.pkgStations("all").map { Item(ST, st = it) }
             c.type == Radio.C_QURAN -> Radio.pkgStations("quran").map { Item(ST, st = it) }
-            else -> Radio.pkgStations(c.id).map { Item(ST, st = it) }
+            else -> Radio.pkgStations(c.id).map { Item(ST, st = it) }   // countries, German, Arabic
         }
     }
 
@@ -575,7 +584,7 @@ class RadioActivity : Activity() {
                     Radio.C_FAV -> Radio.cardPkg = "fav"
                     Radio.C_ALL -> Radio.cardPkg = "all"
                     Radio.C_QURAN -> Radio.cardPkg = "quran"
-                    Radio.C_CC -> Radio.cardPkg = c.id
+                    Radio.C_CC, Radio.C_PACK -> Radio.cardPkg = c.id
                 }
             }
             RCI -> openReciter(it.rc!!)

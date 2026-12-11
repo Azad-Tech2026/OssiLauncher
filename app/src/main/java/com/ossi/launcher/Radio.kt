@@ -42,6 +42,8 @@ object Radio {
     const val C_QURAN = 3
     const val C_RECITERS = 4
     const val C_CC = 5
+    /** German / Arabic radios */
+    const val C_PACK = 6
 
     class Cat(val id: String, val type: Int, val name: String, val count: Int, val cc: String = "")
 
@@ -97,7 +99,14 @@ object Radio {
     var failMode: Int get() = RadioStore.int("fail", 0); set(v) = RadioStore.setInt("fail", v)
     /** with the screensaver: 0 keeps playing, 1 stops */
     var saverMode: Int get() = RadioStore.int("saver", 0); set(v) = RadioStore.setInt("saver", v)
-    var favStation: String? get() = RadioStore.str("favStation"); set(v) = RadioStore.setStr("favStation", v)
+    /** the favourite radio; it also goes into the favourites */
+    var favStation: String?
+        get() = RadioStore.str("favStation")
+        set(v) {
+            RadioStore.setStr("favStation", v)
+            if (v != null) { val l = RadioStore.ids("fav"); if (v !in l) { l.add(0, v); RadioStore.setIds("fav", l) } }
+            changed()
+        }
     var cardPkg: String
         get() = RadioStore.str("cardPkg") ?: (if (stations.any { it.cc == "IQ" }) "cc-IQ" else "all")
         set(v) = RadioStore.setStr("cardPkg", v)
@@ -239,7 +248,7 @@ object Radio {
     /** Country packages, the biggest first. */
     fun countries(): List<Pair<String, Int>> {
         val by = LinkedHashMap<String, Int>()
-        for (s in stations) by[s.cc] = (by[s.cc] ?: 0) + 1
+        for (s in kurdish()) by[s.cc] = (by[s.cc] ?: 0) + 1
         return by.entries.sortedByDescending { it.value }.map { it.key to it.value }
     }
 
@@ -247,15 +256,21 @@ object Radio {
 
     fun mainReciters(): List<Reciter> = ordered("reciters", RadioData.MAIN) { it.id }
 
+    fun kurdish() = stations.filter { it.pack == "kurd" }
+    fun packOf(p: String) = stations.filter { it.pack == p }
+
+    /** recent, favourites, Kurdistan (its countries under it), German, Arabic, Quran radios, reciters */
     fun cats(): List<Cat> {
         val out = arrayListOf(
             Cat("recent", C_RECENT, T.s("r_recent"), RadioStore.ids("recent").count { recentItem(it) }),
             Cat("fav", C_FAV, T.s("r_fav"), RadioStore.ids("fav").size),
-            Cat("all", C_ALL, T.s("r_all"), stations.size),
-            Cat("quran", C_QURAN, T.s("q_radios"), quran().size),
-            Cat("reciters", C_RECITERS, T.s("q_reciters"), RadioData.MAIN.size),
+            Cat("all", C_ALL, T.s("r_kurd"), kurdish().size),
         )
         for ((cc, n) in countries()) out += Cat("cc-$cc", C_CC, ccLabel(cc), n, cc)
+        out += Cat("de", C_PACK, T.s("r_de"), packOf("de").size)
+        out += Cat("ar", C_PACK, T.s("r_ar"), packOf("ar").size)
+        out += Cat("quran", C_QURAN, T.s("q_radios"), quran().size)
+        out += Cat("reciters", C_RECITERS, T.s("q_reciters"), RadioData.MAIN.size)
         return out
     }
 
@@ -265,25 +280,31 @@ object Radio {
     fun pkgStations(id: String): List<Station> = when {
         id == "fav" -> RadioStore.ids("fav").mapNotNull { if (it.startsWith("r|") || it.startsWith("s|")) null else byId(it) }
         id == "recent" -> RadioStore.ids("recent").mapNotNull { if (it.startsWith("r|") || it.startsWith("s|")) null else byId(it) }
-        id == "all" -> ordered("all", stations) { it.id }
+        id == "all" -> ordered("all", kurdish()) { it.id }
+        id == "de" || id == "ar" -> ordered(id, packOf(id)) { it.id }
         id == "quran" -> ordered("quran", quran()) { it.id }
-        id.startsWith("cc-") -> { val cc = id.substring(3); ordered(id, stations.filter { it.cc == cc }) { it.id } }
+        id.startsWith("cc-") -> { val cc = id.substring(3); ordered(id, kurdish().filter { it.cc == cc }) { it.id } }
         else -> emptyList()
     }
 
     fun pkgName(id: String): String = when {
         id == "fav" -> T.s("r_fav")
         id == "recent" -> T.s("r_recent")
-        id == "all" -> T.s("r_all")
+        id == "all" -> T.s("r_kurd")
+        id == "de" -> T.s("r_de")
+        id == "ar" -> T.s("r_ar")
         id == "quran" -> T.s("q_radios")
+        id == "reciters" -> T.s("q_reciters")
         id.startsWith("cc-") -> ccLabel(id.substring(3))
         else -> id
     }
 
     /** packages for the picker / settings: favourites, all, Quran radios, then the countries */
-    fun packages(): List<Pair<String, Int>> =
-        listOf("fav" to pkgStations("fav").size, "all" to stations.size, "quran" to quran().size) +
-            countries().map { "cc-${it.first}" to it.second }
+    fun packages(withReciters: Boolean = false): List<Pair<String, Int>> =
+        listOf("fav" to pkgStations("fav").size, "all" to kurdish().size) +
+            countries().map { "cc-${it.first}" to it.second } +
+            listOf("de" to packOf("de").size, "ar" to packOf("ar").size, "quran" to quran().size) +
+            (if (withReciters) listOf("reciters" to RadioData.MAIN.size) else emptyList())
 
     fun remove(id: String) {
         val g = RadioStore.ids("removed"); if (id !in g) g += id
@@ -439,6 +460,7 @@ object Radio {
         state = PLAYING; note = null; retry = 0; failedRow = 0
         playingSince = SystemClock.elapsedRealtime()
         remember(s)   // only what really played goes to "recent" / "last"
+        if (alt > 0 && !s.isQuran) promote(s, s.urls[alt])
         changed()
     }
 
@@ -471,9 +493,31 @@ object Radio {
         failed(s, noNet = false)
     }
 
+    /** stations that already got a search for other links this session */
+    private val searched = HashSet<String>()
+
     /** every link of [s] failed */
     private fun failed(s: Station, noNet: Boolean) {
         stopPlayer()
+        // first: look for other links of this station on the internet (Radio Browser / radio.garden)
+        if (!noNet && !s.isQuran && searched.add(s.id)) {
+            val my = ++tok
+            state = LOADING; note = T.s("r_finding"); changed()
+            io.execute {
+                val more = try { RadioData.findAlternatives(s) } catch (_: Throwable) { emptyList() }
+                main.post {
+                    if (my != tok || cur?.id != s.id) return@post
+                    if (more.isNotEmpty()) {
+                        val from = s.urls.size
+                        s.urls.addAll(more)
+                        stations.firstOrNull { it.id == s.id }?.let { if (it !== s) it.urls.addAll(more.filter { u -> u !in it.urls }) }
+                        alt = from
+                        startSrc(0)
+                    } else failed(s, false)
+                }
+            }
+            return
+        }
         alt = 0
         val policy = failMode
         if (!noNet && policy != 2 && retry == 0) {
@@ -533,6 +577,16 @@ object Radio {
         if (state != ERROR) { state = if (cur != null) PAUSED else IDLE; note = null }
         Log.i(TAG, "stopped: launcher left")
         changed()
+    }
+
+    /** a link that works (found by trying) goes to the front, and is saved for next time */
+    private fun promote(s: Station, u: String) {
+        for (st in listOf(s) + stations.filter { it.id == s.id && it !== s }) { st.urls.remove(u); st.urls.add(0, u) }
+        alt = 0
+        val f = fetched.firstOrNull { it.id == s.id }
+        if (f != null && f !== s) { f.urls.remove(u); f.urls.add(0, u) }
+        val all = fetched
+        io.execute { RadioData.saveStations(app, all) }
     }
 
     private fun stopPlayer() {

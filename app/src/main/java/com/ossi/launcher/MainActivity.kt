@@ -442,7 +442,9 @@ class MainActivity : Activity() {
         }
     }
 
-    private val nextGame = Runnable { gameIndex++; showGame() }
+    /** when the next team's match is due: refreshing the scores must not restart the rotation */
+    private var rotateAt = 0L
+    private val nextGame = Runnable { rotateAt = 0L; gameIndex++; showGame() }
 
     /** One match at a time; with several teams they take turns every 8 seconds. */
     private fun showGame() {
@@ -481,7 +483,9 @@ class MainActivity : Activity() {
                 background = GradientDrawable().apply { cornerRadius = dp(3f).toFloat(); setColor(if (k == gameIndex.mod(games.size)) 0xFFFFFFFF.toInt() else 0x66FFFFFF) }
             }, LinearLayout.LayoutParams(dp(if (k == gameIndex.mod(games.size)) 12f else 5f), dp(5f)).apply { marginStart = dp(2f); marginEnd = dp(2f) })
             c.addView(dots, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3f) })
-            main.postDelayed(nextGame, Matches.rotateSec * 1000L)
+            val now = System.currentTimeMillis()
+            if (rotateAt <= now || rotateAt - now > Matches.rotateSec * 1000L) rotateAt = now + Matches.rotateSec * 1000L
+            main.postDelayed(nextGame, rotateAt - now)
         }
         c.visibility = View.VISIBLE
     }
@@ -788,6 +792,11 @@ class MainActivity : Activity() {
         val add = bottom[bx.indices.minByOrNull { bx[it] }!!]     // left end of the dock ("+")
         top.forEachIndexed { i, v -> v.nextFocusDownId = idOf(bottom[bx.indices.minByOrNull { Math.abs(bx[it] - tx[i]) }!!]) }
         bottom.forEachIndexed { i, v -> v.nextFocusUpId = idOf(top[tx.indices.minByOrNull { Math.abs(tx[it] - bx[i]) }!!]) }
+        // the right ends belong together: ▼ from the right end of the top bar lands on the right end of the dock
+        val topRight = top[tx.indices.maxByOrNull { tx[it] }!!]
+        val dockRight = bottom[bx.indices.maxByOrNull { bx[it] }!!]
+        topRight.nextFocusDownId = idOf(dockRight)
+        dockRight.nextFocusUpId = idOf(topRight)
         val cards = listOfNotNull(prayerCard, matchCard, radioCard?.view).filter { it.visibility == View.VISIBLE }
         if (cards.isNotEmpty()) {
             val first = cards.first(); val last = cards.last()

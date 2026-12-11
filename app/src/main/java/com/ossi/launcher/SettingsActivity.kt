@@ -510,8 +510,15 @@ class SettingsActivity : Activity() {
         val value = Ui.text(this, "", 17f, bold = true)
         row.addView(value)
         // Back inside the panel -> return to the active tab.
-        row.setOnKeyListener { _, code, ev ->
-            if (code == KeyEvent.KEYCODE_BACK && ev.action == KeyEvent.ACTION_DOWN) { tabViews[current].requestFocus(); true } else false
+        row.setOnKeyListener { v, code, ev ->
+            if (ev.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            when {
+                code == KeyEvent.KEYCODE_BACK -> { tabViews[current].requestFocus(); true }
+                // fixed inside the section: ▲ on the first and ▼ on the last option stay put
+                code == KeyEvent.KEYCODE_DPAD_UP && rows.firstOrNull()?.view === v -> true
+                code == KeyEvent.KEYCODE_DPAD_DOWN && rows.lastOrNull()?.view === v -> true
+                else -> false
+            }
         }
         rowsBox.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8f) })
         return row to value

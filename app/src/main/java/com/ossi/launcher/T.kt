@@ -133,7 +133,7 @@ object T {
         // radio + Quran
         "radio" to "الراديو", "radio_settings" to "إعدادات الراديو", "tool_radio" to "الراديو",
         "back" to "رجوع", "r_settings" to "إعدادات الراديو", "r_reload" to "تحديث المحطات",
-        "r_sub" to "إذاعات كردية وإذاعات القرآن الكريم · %d محطة", "r_search" to "ابحث عن محطة أو سورة", "r_recent" to "الأخيرة",
+        "r_sub" to "إذاعات كوردية وألمانية وعربية والقرآن الكريم · %d محطة", "r_search" to "ابحث عن محطة أو سورة", "r_recent" to "الأخيرة",
         "r_fav" to "المفضلة", "r_all" to "الكل", "q_title" to "القرآن الكريم",
         "q_radios" to "إذاعات القرآن", "q_reciters" to "القرّاء", "rp_packages" to "الباقات",
         "r_live" to "مباشر", "r_connecting" to "عم يتصل…", "r_retry" to "ما ردّت · محاولة 2",
@@ -175,6 +175,7 @@ object T {
         "fs_10" to "بعد 10 دقايق", "fs_20" to "بعد 20 دقيقة", "fs_30" to "بعد 30 دقيقة",
         "fs_60" to "بعد ساعة", "fs_120" to "بعد ساعتين", "fs_240" to "بعد 4 ساعات",
         "fs_never" to "أبداً", "fs_note" to "وقت الراديو شغّال ما بينام · واللانشر بيرجّع الإعداد لحالو إذا أمازون غيّره", "fs_need" to "بدها صلاحية: اعمل «تفعيل زر Home والتشغيل التلقائي» مرة وحدة",
+        "r_kurd" to "إذاعات كوردستان", "r_de" to "إذاعات ألمانية", "r_ar" to "إذاعات عربية", "r_finding" to "عم يدوّر على رابط تاني…", "rp_back_rc" to "رجوع ← القرّاء",
     )
 
     private val de = mapOf(
@@ -295,7 +296,7 @@ object T {
         // radio + Quran
         "radio" to "Radio", "radio_settings" to "Radio-Einstellungen", "tool_radio" to "Radio",
         "back" to "Zurück", "r_settings" to "Radio-Einstellungen", "r_reload" to "Sender aktualisieren",
-        "r_sub" to "Kurdische Radios und Quran-Radios · %d Sender", "r_search" to "Sender oder Sure suchen", "r_recent" to "Zuletzt",
+        "r_sub" to "Kurdische, deutsche und arabische Radios und der Quran · %d Sender", "r_search" to "Sender oder Sure suchen", "r_recent" to "Zuletzt",
         "r_fav" to "Favoriten", "r_all" to "Alle", "q_title" to "Der Quran",
         "q_radios" to "Quran-Radios", "q_reciters" to "Rezitatoren", "rp_packages" to "Pakete",
         "r_live" to "Live", "r_connecting" to "Verbinde …", "r_retry" to "Keine Antwort · Versuch 2",
@@ -337,6 +338,7 @@ object T {
         "fs_10" to "nach 10 Minuten", "fs_20" to "nach 20 Minuten", "fs_30" to "nach 30 Minuten",
         "fs_60" to "nach 1 Stunde", "fs_120" to "nach 2 Stunden", "fs_240" to "nach 4 Stunden",
         "fs_never" to "nie", "fs_note" to "Solange das Radio läuft, schläft er nicht · Der Launcher stellt die Einstellung wieder her, wenn Amazon sie ändert", "fs_need" to "Braucht eine Berechtigung: einmal „Home-Taste & Autostart aktivieren“ ausführen",
+        "r_kurd" to "Kurdistan-Radios", "r_de" to "Deutsche Radios", "r_ar" to "Arabische Radios", "r_finding" to "Suche anderen Link …", "rp_back_rc" to "Zurück → Rezitatoren",
     )
 
     private val en = mapOf(
@@ -457,7 +459,7 @@ object T {
         // radio + Quran
         "radio" to "Radio", "radio_settings" to "Radio settings", "tool_radio" to "Radio",
         "back" to "Back", "r_settings" to "Radio settings", "r_reload" to "Update stations",
-        "r_sub" to "Kurdish radios and Quran radios · %d stations", "r_search" to "Search a station or surah", "r_recent" to "Recent",
+        "r_sub" to "Kurdish, German and Arabic radios and the Quran · %d stations", "r_search" to "Search a station or surah", "r_recent" to "Recent",
         "r_fav" to "Favourites", "r_all" to "All", "q_title" to "The Quran",
         "q_radios" to "Quran radios", "q_reciters" to "Reciters", "rp_packages" to "Packages",
         "r_live" to "Live", "r_connecting" to "Connecting…", "r_retry" to "No answer · try 2",
@@ -499,6 +501,7 @@ object T {
         "fs_10" to "after 10 minutes", "fs_20" to "after 20 minutes", "fs_30" to "after 30 minutes",
         "fs_60" to "after 1 hour", "fs_120" to "after 2 hours", "fs_240" to "after 4 hours",
         "fs_never" to "never", "fs_note" to "It never sleeps while the radio plays · The launcher puts the setting back if Amazon changes it", "fs_need" to "Needs a permission: run “Enable Home button & autostart” once",
+        "r_kurd" to "Kurdistan radios", "r_de" to "German radios", "r_ar" to "Arabic radios", "r_finding" to "Looking for another link…", "rp_back_rc" to "Back → reciters",
     )
 
     private val all = mapOf("ar" to ar, "de" to de, "en" to en)

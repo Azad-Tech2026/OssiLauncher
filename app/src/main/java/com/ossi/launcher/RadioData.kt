@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
 class Station(
     val id: String,
     val name: String,
-    val urls: List<String>,
+    urls: List<String>,
     val cc: String,
     val country: String,
     val codec: String,
@@ -31,12 +31,16 @@ class Station(
     val subKey: String = "",
     val reciter: Reciter? = null,
     val surah: Int = 0,
+    /** kurd = Kurdish radios, de = German, ar = Arabic */
+    val pack: String = "kurd",
 ) {
+    /** stream links, tried in turn; a working replacement found later is put in front */
+    val urls: MutableList<String> = urls.toMutableList()
     val isSurah get() = surah > 0
     val isQuran get() = cc == RadioData.QURAN_CC || surah > 0
 
     fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("urls", JSONArray(urls))
-        .put("cc", cc).put("country", country).put("codec", codec).put("br", br).put("logo", logo ?: "").put("color", color)
+        .put("cc", cc).put("country", country).put("codec", codec).put("br", br).put("logo", logo ?: "").put("color", color).put("pack", pack)
 
     companion object {
         fun fromJson(o: JSONObject): Station? {
@@ -45,7 +49,7 @@ class Station(
             val urls = (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() }
             if (id.isBlank() || name.isBlank() || urls.isEmpty()) return null
             return Station(id, name, urls, o.optString("cc", "ZZ"), o.optString("country"), o.optString("codec"),
-                o.optInt("br"), o.optString("logo").takeIf { it.isNotBlank() }, o.optInt("color"))
+                o.optInt("br"), o.optString("logo").takeIf { it.isNotBlank() }, o.optInt("color"), pack = o.optString("pack", "kurd").ifBlank { "kurd" })
         }
     }
 }
@@ -191,10 +195,108 @@ object RadioData {
         for (p in rgPins) pool.execute {
             try { rgs[p.key] = rgIds(p) } catch (_: Throwable) { } finally { latch.countDown() }
         }
+        // German and Arabic radios (by name, several links each)
+        val extra = ConcurrentHashMap<String, List<JSONObject>>()
+        val latch2 = CountDownLatch(OTHER.size)
+        for (o in OTHER) pool.execute {
+            try {
+                val txt = Net.getText("$base/json/stations/search?name=${Net.enc(o.search)}&hidebroken=true&order=clickcount&reverse=true&limit=30", 12000)
+                if (txt != null) {
+                    val a = JSONArray(txt)
+                    extra[o.key] = (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+                }
+            } catch (_: Throwable) { } finally { latch2.countDown() }
+        }
         latch.await(45, TimeUnit.SECONDS)
+        latch2.await(30, TimeUnit.SECONDS)
         pool.shutdownNow()
         if (answered.get() == 0) return null
-        return build(ArrayList(all), rgs)
+        return build(ArrayList(all), rgs) + buildOther(extra)
+    }
+
+    /** German and Arabic radios Kawa asked for (well-known ones). */
+    private class Other(val key: String, val name: String, val match: Regex, val search: String, val pack: String, val cc: String, val color: Int)
+
+    private val OTHER = listOf(
+        Other("1live", "1LIVE", rx("1\\s*live"), "1live", "de", "DE", 0xFFE5007D.toInt()),
+        Other("wdr2", "WDR 2", rx("wdr\\s*2"), "wdr 2", "de", "DE", 0xFF0060A9.toInt()),
+        Other("swr3", "SWR3", rx("swr\\s*3"), "swr3", "de", "DE", 0xFFF39200.toInt()),
+        Other("bayern3", "Bayern 3", rx("bayern\\s*3"), "bayern 3", "de", "DE", 0xFF0091D0.toInt()),
+        Other("ndr2", "NDR 2", rx("ndr\\s*2"), "ndr 2", "de", "DE", 0xFF0C4DA2.toInt()),
+        Other("antenne", "Antenne Bayern", rx("antenne\\s*bayern"), "antenne bayern", "de", "DE", 0xFFE30613.toInt()),
+        Other("bigfm", "bigFM", rx("big\\s*fm"), "bigfm", "de", "DE", 0xFF8BC34A.toInt()),
+        Other("hamburg", "Radio Hamburg", rx("radio\\s*hamburg"), "radio hamburg", "de", "DE", 0xFFD81B60.toInt()),
+        Other("dlf", "Deutschlandfunk", rx("deutschlandfunk"), "deutschlandfunk", "de", "DE", 0xFF37474F.toInt()),
+        Other("hr3", "hr3", rx("\\bhr\\s*3"), "hr3", "de", "DE", 0xFF00A0E1.toInt()),
+        Other("bob", "Radio Bob!", rx("radio\\s*bob"), "radio bob", "de", "DE", 0xFF5D4037.toInt()),
+        Other("rtl1046", "104.6 RTL", rx("104[.,]?6\\s*rtl"), "104.6 rtl", "de", "DE", 0xFFC62828.toInt()),
+        Other("rotana", "Rotana FM", rx("rotana"), "rotana", "ar", "SA", 0xFFC62828.toInt()),
+        Other("mbc", "MBC FM", rx("mbc\\s*fm"), "mbc fm", "ar", "SA", 0xFF1565C0.toInt()),
+        Other("panorama", "Panorama FM", rx("panorama\\s*fm"), "panorama fm", "ar", "SA", 0xFF00897B.toInt()),
+        Other("mixleb", "Mix FM Lebanon", rx("mix\\s*fm"), "mix fm lebanon", "ar", "LB", 0xFF6A1B9A.toInt()),
+        Other("sawtelghad", "Sawt El Ghad", rx("sawt\\s*el\\s*ghad|صوت الغد"), "sawt el ghad", "ar", "LB", 0xFF00838F.toInt()),
+        Other("virgin", "Virgin Radio Lebanon", rx("virgin.*leban"), "virgin radio lebanon", "ar", "LB", 0xFFD32F2F.toInt()),
+        Other("sawa", "Radio Sawa", rx("radio\\s*sawa|راديو سوا"), "radio sawa", "ar", "LB", 0xFF1565C0.toInt()),
+        Other("orient", "Radio Orient", rx("radio\\s*orient"), "radio orient", "ar", "LB", 0xFF4E342E.toInt()),
+        Other("nogoum", "Nogoum FM", rx("nogoum|نجوم"), "nogoum", "ar", "EG", 0xFFEF6C00.toInt()),
+        Other("nile", "Nile FM", rx("nile\\s*fm"), "nile fm", "ar", "EG", 0xFF0277BD.toInt()),
+        Other("masr", "Radio Masr", rx("radio\\s*masr|راديو مصر"), "radio masr", "ar", "EG", 0xFFAD1457.toInt()),
+        Other("sham", "Sham FM", rx("sham\\s*fm|شام"), "sham fm", "ar", "SY", 0xFF2E7D32.toInt()),
+        Other("madina", "Al Madina FM", rx("madina\\s*fm|المدينة"), "madina fm", "ar", "SY", 0xFF6D4C41.toInt()),
+    )
+
+    private fun buildOther(hits: Map<String, List<JSONObject>>): List<Station> {
+        val out = ArrayList<Station>()
+        for (o in OTHER) {
+            val c = (hits[o.key] ?: continue).filter { o.match.containsMatchIn(it.optString("name")) && url(it).isNotEmpty() }
+                .sortedWith(compareByDescending<JSONObject> { if (it.optInt("lastcheckok") == 1) 1 else 0 }.thenByDescending { it.optInt("clickcount") })
+            val urls = LinkedHashSet<String>()
+            c.forEach { val u = url(it); if (!isHls(u)) urls += u }
+            c.forEach { val u = url(it); if (isHls(u)) urls += u }
+            if (urls.isEmpty()) continue
+            val hit = c.first()
+            out += Station("ossi-${o.pack}-${o.key}", o.name, urls.toList().take(5), o.cc, hit.optString("country"),
+                (hit.optString("codec").ifBlank { "MP3" }).uppercase(Locale.ROOT), hit.optInt("bitrate"),
+                hit.optString("favicon").takeIf { it.startsWith("http", true) }, o.color, pack = o.pack)
+        }
+        return out
+    }
+
+    /**
+     * A station that doesn't play: look for other links of the same name
+     * (Radio Browser + radio.garden). Blocking; call it in the background.
+     */
+    fun findAlternatives(s: Station): List<String> {
+        val n = norm(s.name)
+        if (n.length < 3) return emptyList()
+        val q = n.split(' ').filter { it.isNotBlank() }.take(2).joinToString(" ")
+        val out = LinkedHashSet<String>()
+        for (base in RB.take(3)) {
+            val txt = Net.getText("$base/json/stations/search?name=${Net.enc(q)}&hidebroken=true&order=clickcount&reverse=true&limit=20", 8000) ?: continue
+            try {
+                val a = JSONArray(txt)
+                for (i in 0 until a.length()) {
+                    val o = a.optJSONObject(i) ?: continue
+                    val hn = norm(o.optString("name"))
+                    if (!(hn.contains(n) || n.contains(hn))) continue
+                    val u = url(o); if (u.isNotEmpty()) out += u
+                }
+            } catch (_: Throwable) { }
+            break
+        }
+        try {
+            val j = Net.getText("https://radio.garden/api/search?q=" + Net.enc(q), 8000)?.let { JSONObject(it) }
+            val hits = j?.optJSONObject("hits")?.optJSONArray("hits")
+            if (hits != null) for (i in 0 until hits.length()) {
+                val src = hits.optJSONObject(i)?.optJSONObject("_source") ?: continue
+                val hn = norm(src.optString("title"))
+                if (!(hn.contains(n) || n.contains(hn))) continue
+                val m = Regex("/listen/[^/]+/([A-Za-z0-9_-]+)").find(src.optString("url")) ?: continue
+                out += rg(m.groupValues[1])
+            }
+        } catch (_: Throwable) { }
+        out.removeAll(s.urls.toSet())
+        return out.take(4)
     }
 
     private fun rgIds(p: Pin): List<String> {
@@ -259,6 +361,8 @@ object RadioData {
         "US" to arrayOf("أمريكا", "USA", "USA"), "AT" to arrayOf("النمسا", "Österreich", "Austria"), "BE" to arrayOf("بلجيكا", "Belgien", "Belgium"),
         "CH" to arrayOf("سويسرا", "Schweiz", "Switzerland"), "NO" to arrayOf("النرويج", "Norwegen", "Norway"),
         "DK" to arrayOf("الدنمارك", "Dänemark", "Denmark"), "FI" to arrayOf("فنلندا", "Finnland", "Finland"),
+        "SA" to arrayOf("السعودية", "Saudi-Arabien", "Saudi Arabia"), "LB" to arrayOf("لبنان", "Libanon", "Lebanon"),
+        "EG" to arrayOf("مصر", "Ägypten", "Egypt"),
         "ZZ" to arrayOf("أخرى", "Andere", "Other"),
     )
 

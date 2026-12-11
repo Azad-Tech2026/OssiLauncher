@@ -20,36 +20,32 @@ import android.widget.LinearLayout
  */
 object WhatsNew {
     /** Change this (and [notes]) for every release that should show "what's new". */
-    private const val ID = "2026-12-11"
+    private const val ID = "2026-12-12"
     private var dlg: Dialog? = null
 
     private class Note(val icon: Int, val ar: String, val de: String, val en: String)
 
     private val notes = listOf(
+        Note(R.drawable.ic_flag,
+            "الباقات: إذاعات كوردستان (وجوّاها الدول)، إذاعات ألمانية، إذاعات عربية",
+            "Pakete: Kurdistan-Radios (mit den Ländern), deutsche und arabische Radios",
+            "Packages: Kurdistan radios (with the countries), German and Arabic radios"),
+        Note(R.drawable.ic_mic,
+            "القرّاء صاروا بنافذة البطاقة كمان، وفيها OK مطوّل: نقل · مفضلة · حذف",
+            "Rezitatoren jetzt auch im Karten-Fenster, OK lange: verschieben · Favorit · löschen",
+            "Reciters in the card window too; hold OK: move · favourite · delete"),
         Note(R.drawable.ic_radio,
-            "قسم الراديو: إذاعات كردية بباقات، مع المفضلة والبحث ونقل وحذف المحطات",
-            "Radio: kurdische Sender in Paketen, mit Favoriten, Suche, Verschieben und Löschen",
-            "Radio: Kurdish stations in packages, with favourites, search, moving and deleting"),
-        Note(R.drawable.ic_quran,
-            "القرآن الكريم جوّا الراديو: إذاعات القرآن، وقرّاء مشهورين مع كل السور",
-            "Der Quran im Radio: Quran-Radios und bekannte Rezitatoren mit allen Suren",
-            "The Quran in the radio: Quran radios and well-known reciters with every surah"),
-        Note(R.drawable.ic_home,
-            "بطاقة الراديو بالواجهة: ⏯ بالنص، ◀ ▶ بيقلّبوا المحطة، وOK مطوّل لاختيار الباقة",
-            "Radio-Karte auf der Startseite: ⏯ in der Mitte, ◀ ▶ wechseln den Sender, OK lange für die Pakete",
-            "Radio card on the home screen: ⏯ in the middle, ◀ ▶ change the station, hold OK for the packages"),
-        Note(R.drawable.ic_moon,
-            "الراديو بيضل شغّال مع شاشة التوقف، وبيوقف لحالو لما تفتح تطبيق تاني أو وقت الأذان",
-            "Das Radio läuft mit dem Bildschirmschoner weiter und stoppt bei einer anderen App oder zum Adhan",
-            "The radio keeps playing with the screensaver and stops for another app or the adhan"),
+            "محطة ما اشتغلت؟ الراديو بيدوّر لحالو على رابط تاني وبيحفظو",
+            "Ein Sender läuft nicht? Das Radio sucht selbst einen anderen Link und merkt ihn sich",
+            "A station doesn't play? The radio looks for another link by itself and keeps it"),
+        Note(R.drawable.ic_heart,
+            "الإذاعة المفضلة من الإعدادات بتنضاف للمفضلة",
+            "Der Lieblingssender aus den Einstellungen kommt zu den Favoriten",
+            "The favourite radio from the settings joins the favourites"),
         Note(R.drawable.ic_timer,
-            "نوم الفاير ستيك صار إلك تختارو (بالنظام)، وما بينام وقت الراديو شغّال",
-            "Ruhezustand des Fire TV selbst wählen (System) – er schläft nicht, solange das Radio läuft",
-            "Choose when the Fire TV sleeps (System) – it doesn't sleep while the radio plays"),
-        Note(R.drawable.ic_apps,
-            "الدرج: ◀ ▶ بيضلّوا جوّا الدرج، وما بتطلع لفوق إلا بـ ⬆",
-            "Leiste: ◀ ▶ bleiben in der Leiste, nach oben nur mit ⬆",
-            "Dock: ◀ ▶ stay in the dock, up only with ⬆"),
+            "نوم الفاير ستيك: نافذة أصغر بـ 4 خيارات، وبطاقة المباريات بتتبدّل كل 5 / 8 / 10 ثواني",
+            "Fire TV Ruhezustand: kleines Fenster mit 4 Optionen; die Spiele wechseln wieder alle 5 / 8 / 10 s",
+            "Fire TV sleep: small window with 4 choices; the matches turn every 5 / 8 / 10 s again"),
     )
 
     /** Called when the home screen shows; shows the card once per new version (not after a fresh install). */
