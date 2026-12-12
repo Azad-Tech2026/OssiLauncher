@@ -200,6 +200,7 @@ class RadioActivity : Activity() {
             when (code) {
                 towardList -> { if (items.isNotEmpty()) { hideKeyboard(); list.requestFocus() }; true }
                 KeyEvent.KEYCODE_DPAD_DOWN -> { catRows.getOrNull(curCat.coerceAtLeast(0))?.requestFocus(); true }
+                KeyEvent.KEYCODE_DPAD_UP -> true   // the search is the top of the column: ▲ stays
                 else -> false
             }
         }
@@ -361,7 +362,9 @@ class RadioActivity : Activity() {
             }
             r.setOnClickListener { main.removeCallbacks(catSel); selectCat(i, true) }
             r.setOnKeyListener { _, code, ev ->
-                if (code == towardList && ev.action == KeyEvent.ACTION_DOWN) { main.removeCallbacks(catSel); if (pendingCat == i) selectCat(i, false); if (items.isNotEmpty()) list.requestFocus(); true } else false
+                if (ev.action != KeyEvent.ACTION_DOWN) false
+                else if (code == towardList) { main.removeCallbacks(catSel); if (pendingCat == i) selectCat(i, false); if (items.isNotEmpty()) list.requestFocus(); true }
+                else code == KeyEvent.KEYCODE_DPAD_DOWN && i == cats.size - 1   // ▼ on the last package stays
             }
             // the countries sit under "Kurdistan radios", a little indented
             catBox.addView(r, LinearLayout.LayoutParams(-1, dp(if (c.type == Radio.C_CC) 36f else 42f)).apply {
@@ -724,10 +727,14 @@ class RadioActivity : Activity() {
             if (ev.action == KeyEvent.ACTION_UP) options(list.selectedItemPosition)
             return true
         }
-        if (code == towardCats && ev.action == KeyEvent.ACTION_DOWN) {
+        if (ev.action != KeyEvent.ACTION_DOWN) return false
+        if (code == towardCats) {
             catRows.getOrNull(curCat)?.requestFocus() ?: search.requestFocus()
             return true
         }
+        // fixed inside the list: ▲ on the first and ▼ on the last station stay put
+        if (code == KeyEvent.KEYCODE_DPAD_UP && list.selectedItemPosition <= 0) return true
+        if (code == KeyEvent.KEYCODE_DPAD_DOWN && list.selectedItemPosition >= items.size - 1) return true
         return false
     }
 

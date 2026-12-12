@@ -177,7 +177,7 @@ object RadioData {
         val jobs = QUERIES.map { "$base/json/stations/search?$it&hidebroken=true&order=clickcount&reverse=true&limit=200" } +
             PINNED.map { "$base/json/stations/search?name=${Net.enc(it.search)}&hidebroken=false&order=clickcount&reverse=true&limit=40" }
         val rgPins = PINNED.filter { it.rg }
-        val pool = Executors.newFixedThreadPool(4)
+        val pool = Executors.newFixedThreadPool(6)
         val all = Collections.synchronizedList(ArrayList<JSONObject>())
         val rgs = ConcurrentHashMap<String, List<String>>()
         val latch = CountDownLatch(jobs.size + rgPins.size)
@@ -207,8 +207,8 @@ object RadioData {
                 }
             } catch (_: Throwable) { } finally { latch2.countDown() }
         }
-        latch.await(45, TimeUnit.SECONDS)
-        latch2.await(30, TimeUnit.SECONDS)
+        latch.await(60, TimeUnit.SECONDS)
+        latch2.await(40, TimeUnit.SECONDS)
         pool.shutdownNow()
         if (answered.get() == 0) return null
         return build(ArrayList(all), rgs) + buildOther(extra)

@@ -108,7 +108,8 @@ object Radio {
             changed()
         }
     var cardPkg: String
-        get() = RadioStore.str("cardPkg") ?: (if (stations.any { it.cc == "IQ" }) "cc-IQ" else "all")
+        // the Kurdish radios are one package (no countries any more)
+        get() = RadioStore.str("cardPkg")?.let { if (it.startsWith("cc-")) "all" else it } ?: "all"
         set(v) = RadioStore.setStr("cardPkg", v)
 
     // ---------------- start ----------------
@@ -128,7 +129,7 @@ object Radio {
                 ready = true
                 pickStart()
                 changed()
-                val age = System.currentTimeMillis() - RadioStore.long("cacheTs", 0L)
+                val age = System.currentTimeMillis() - RadioStore.long("cacheTs2", 0L)
                 if (stations.isEmpty() || age > 6 * 3600_000L) refresh(false)
             }
         }
@@ -165,7 +166,7 @@ object Radio {
                 loading = false
                 if (!list.isNullOrEmpty()) {
                     fetched = list
-                    RadioStore.setLong("cacheTs", System.currentTimeMillis())
+                    RadioStore.setLong("cacheTs2", System.currentTimeMillis())
                     applyRemoved()
                     loadFailed = false
                     pickStart()
@@ -246,10 +247,11 @@ object Radio {
     }
 
     /** Country packages, the biggest first. */
+    /** Kurdish stations by country; countries with only one or two stations go together under "other". */
     fun countries(): List<Pair<String, Int>> {
         val by = LinkedHashMap<String, Int>()
-        for (s in kurdish()) by[s.cc] = (by[s.cc] ?: 0) + 1
-        return by.entries.sortedByDescending { it.value }.map { it.key to it.value }
+        for (s in kurdish()) { val c = ccOf(s); by[c] = (by[c] ?: 0) + 1 }
+        return by.entries.sortedWith(compareBy({ it.key == "ZZ" }, { -it.value })).map { it.key to it.value }
     }
 
     fun ccLabel(cc: String) = RadioData.ccName(cc, stations.firstOrNull { it.cc == cc }?.country)
@@ -257,6 +259,12 @@ object Radio {
     fun mainReciters(): List<Reciter> = ordered("reciters", RadioData.MAIN) { it.id }
 
     fun kurdish() = stations.filter { it.pack == "kurd" }
+
+    /** the country package of a Kurdish station (small countries → ZZ "other") */
+    fun ccOf(s: Station): String {
+        val n = kurdish().count { it.cc == s.cc }
+        return if (n >= 3) s.cc else "ZZ"
+    }
     fun packOf(p: String) = stations.filter { it.pack == p }
 
     /** recent, favourites, Kurdistan (its countries under it), German, Arabic, Quran radios, reciters */
@@ -266,7 +274,6 @@ object Radio {
             Cat("fav", C_FAV, T.s("r_fav"), RadioStore.ids("fav").size),
             Cat("all", C_ALL, T.s("r_kurd"), kurdish().size),
         )
-        for ((cc, n) in countries()) out += Cat("cc-$cc", C_CC, ccLabel(cc), n, cc)
         out += Cat("de", C_PACK, T.s("r_de"), packOf("de").size)
         out += Cat("ar", C_PACK, T.s("r_ar"), packOf("ar").size)
         out += Cat("quran", C_QURAN, T.s("q_radios"), quran().size)
@@ -283,7 +290,8 @@ object Radio {
         id == "all" -> ordered("all", kurdish()) { it.id }
         id == "de" || id == "ar" -> ordered(id, packOf(id)) { it.id }
         id == "quran" -> ordered("quran", quran()) { it.id }
-        id.startsWith("cc-") -> { val cc = id.substring(3); ordered(id, kurdish().filter { it.cc == cc }) { it.id } }
+        id.startsWith("cc-") -> { val cc = id.substring(3); val k = kurdish(); val big = k.groupingBy { it.cc }.eachCount()
+            ordered(id, k.filter { (if ((big[it.cc] ?: 0) >= 3) it.cc else "ZZ") == cc }) { it.id } }
         else -> emptyList()
     }
 
@@ -302,7 +310,6 @@ object Radio {
     /** packages for the picker / settings: favourites, all, Quran radios, then the countries */
     fun packages(withReciters: Boolean = false): List<Pair<String, Int>> =
         listOf("fav" to pkgStations("fav").size, "all" to kurdish().size) +
-            countries().map { "cc-${it.first}" to it.second } +
             listOf("de" to packOf("de").size, "ar" to packOf("ar").size, "quran" to quran().size) +
             (if (withReciters) listOf("reciters" to RadioData.MAIN.size) else emptyList())
 
