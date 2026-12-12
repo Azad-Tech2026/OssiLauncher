@@ -428,7 +428,9 @@ object Radio {
 
     private fun open(s: Station, my: Int) {
         if (!online()) { failed(s, noNet = true); return }
-        val url = s.urls.getOrNull(alt) ?: s.urls.first()
+        // links of hosts that put ads in front of the stream (zeno.fm, laut.fm …) are tried last
+        val url = adLast(s.urls).let { it.getOrNull(alt) ?: it.first() }
+        curUrl = url
         val p = MediaPlayer()
         mp = p; prepared = false
         try {
@@ -467,7 +469,17 @@ object Radio {
         state = PLAYING; note = null; retry = 0; failedRow = 0
         playingSince = SystemClock.elapsedRealtime()
         remember(s)   // only what really played goes to "recent" / "last"
-        if (alt > 0 && !s.isQuran) promote(s, s.urls[alt])
+        if (!s.isQuran && curUrl != null && s.urls.firstOrNull() != curUrl) promote(s, curUrl!!)
+        // it plays, but from a host with ads: quietly look for an ad-free link for next time
+        val u = curUrl
+        if (!s.isQuran && u != null && hasAds(u) && searched.add(s.id)) io.execute {
+            val more = try { RadioData.findAlternatives(s).filter { !hasAds(it) } } catch (_: Throwable) { emptyList() }
+            if (more.isNotEmpty()) main.post {
+                s.urls.addAll(0, more.filter { it !in s.urls })
+                val all = fetched
+                io.execute { RadioData.saveStations(app, all) }
+            }
+        }
         changed()
     }
 
@@ -585,6 +597,17 @@ object Radio {
         Log.i(TAG, "stopped: launcher left")
         changed()
     }
+
+    private var curUrl: String? = null
+
+    private val AD_HOSTS = listOf("zeno.fm", "laut.fm", "streamtheworld.com", "tritondigital", "adswizz", "spacial.com",
+        "radionomy", "streema", "radio.net", "radio.de", "liveradio.ie", "listen2myradio", "onlineradiobox")
+
+    /** does this link come from a host that plays its own ads first? */
+    fun hasAds(u: String) = AD_HOSTS.any { u.contains(it, ignoreCase = true) }
+
+    /** ad-free links first, the order otherwise kept */
+    private fun adLast(l: List<String>) = l.sortedBy { hasAds(it) }
 
     /** a link that works (found by trying) goes to the front, and is saved for next time */
     private fun promote(s: Station, u: String) {
